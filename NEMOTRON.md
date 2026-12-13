@@ -10,7 +10,9 @@ HX PRO 370 exposed an NPU Strix with firmware 255.0.5.35. The sandbox hid
 the device. With host access, XRT 2.21 and a temporary XRT 2.26.89 userspace
 probe both reached the device but failed to lock a 64 MiB mapping. The
 session's soft and hard locked-memory limits were both 8 MiB. The host's
-stock ONNX Runtime also lacks AMD's execution provider.
+stock ONNX Runtime also lacks AMD's execution provider. A user-run probe
+with a temporary 128 MiB limit successfully listed the Strix NPU on XRT
+2.21.0. This proves enumeration only. The ordinary session still had 8 MiB.
 The installed Python 3.12 wheel correctly surfaced this XRT failure in strict
 mode. Enabling fallback recognized the generated sample on CPU and released
 the worker. No NPU compilation, execution, reuse or speedup has been verified.
@@ -169,8 +171,10 @@ terminal if an administrator authorizes the change.
 sudo /usr/bin/prlimit --memlock=134217728:134217728 -- /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups -- /opt/xilinx/xrt/bin/xrt-smi examine
 ```
 
-The probe limit expires when the command exits. Inference may require more.
-If this resolves enumeration, arrange a sufficient per-user session limit
+The probe limit expires when the command exits. For a separate driver test,
+repeat it with `validate` in place of `examine`. This runs XRT's own validation
+workload. Inference may require more memory. If the temporary limit resolves
+enumeration, arrange a sufficient per-user session limit
 with the administrator, then sign in again and check the normal launcher
 environment. See the [AMD driver FAQ](https://github.com/amd/xdna-driver#faq).
 Do not run NormCap as root.

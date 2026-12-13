@@ -16,7 +16,8 @@ class AccelerationError(RuntimeError):
     """NPU unavailable or unable to prove execution."""
 
 
-def device_info() -> str:
+def device_info() -> tuple[str, str]:
+    """Return the PCI address and description of an accessible XDNA 2 NPU."""
     for node in SYSFS.glob("accel*"):
         pci = node / "device"
         if (pci / "vendor").read_text().strip() != "0x1022" or (
@@ -36,7 +37,10 @@ def device_info() -> str:
             raise AccelerationError(
                 f"{detail}. Check device access to {path} and render group."
             )
-        return f"{detail}, revision {(pci / 'revision').read_text().strip()}"
+        return (
+            pci.resolve().name,
+            f"{detail}, revision {(pci / 'revision').read_text().strip()}",
+        )
     raise AccelerationError("No AMD 1022:17f0 device. Check BIOS NPU and amdxdna.")
 
 
@@ -64,23 +68,38 @@ def _xrt_failure(error: subprocess.CalledProcessError) -> str:
 
 
 def probe() -> str:
-    device = device_info()
+    address, device = device_info()
     tool = shutil.which("xrt-smi") or "/opt/xilinx/xrt/bin/xrt-smi"
     try:
         report = subprocess.run(  # noqa: S603
-            [tool, "examine"], capture_output=True, text=True, check=True, timeout=10
+            [tool, "examine", "--batch"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
         ).stdout
     except subprocess.CalledProcessError as exc:
         raise AccelerationError(_xrt_failure(exc)) from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise AccelerationError("Install XRT and check xrt-smi examine.") from exc
-    if "0 devices found" in report or "amdxdna" not in report.lower():
-        raise AccelerationError("XRT did not confirm amdxdna. Check xrt-smi examine.")
+    versions = _xrt_versions(report, address)
     import onnxruntime as ort
 
     if PROVIDER not in ort.get_available_providers():
         raise AccelerationError(
             "Activate AMD's Ryzen AI Linux environment with the Vitis AI EP."
+        )
+    return f"{device}, ONNX Runtime {ort.__version__}, {versions}"
+
+
+def _xrt_versions(report: str, address: str) -> str:
+    """A driver version can be present even when the NPU table is empty."""
+    if not any(
+        address.lower() in line.lower() and "npu" in line.lower()
+        for line in report.splitlines()
+    ):
+        raise AccelerationError(
+            f"XRT did not list the NPU at {address}. Check xrt-smi examine."
         )
     versions = [
         line.strip()
@@ -93,7 +112,7 @@ def probe() -> str:
         raise AccelerationError(
             "Cannot identify XRT and amdxdna versions for safe cache reuse."
         )
-    return f"{device}, ONNX Runtime {ort.__version__}, " + ", ".join(versions)
+    return ", ".join(versions)
 
 
 def cache_root(hardware: str, runtime: str) -> Path:

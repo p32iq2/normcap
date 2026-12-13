@@ -57,7 +57,7 @@ def test_no_accelerator(tmp_path, monkeypatch):
 )
 def test_xrt_memory_limit(monkeypatch, limit, expected):
     resource = pytest.importorskip("resource")
-    monkeypatch.setattr(hardware, "device_info", lambda: "XDNA 2")
+    monkeypatch.setattr(hardware, "device_info", lambda: ("0000:c6:00.1", "XDNA 2"))
     monkeypatch.setattr(resource, "getrlimit", lambda which: (8388608, limit))
 
     def examine(*args, **kwargs):
@@ -79,3 +79,29 @@ def test_preserve_unrelated_xrt_failure():
         1, "xrt-smi", stderr="firmware mismatch"
     )
     assert "firmware mismatch" in hardware._xrt_failure(error)
+
+
+def test_xrt_strix_report():
+    report = """
+XRT
+  Version              : 2.21.0
+  Branch               : HEAD
+  Hash                 : 00525e2c7c11c246553a029384342c94241e7ae5
+  Hash Date            : 2025-12-06 00:12:39
+  amdxdna              : 2.21.0_20251206, 2a023229318325ab1a4331693cf700048c938876
+  NPU Firmware Version : 255.0.5.35
+
+Device(s) Present
+|BDF             |Name       |
+|[0000:c6:00.1]  |NPU Strix  |
+"""
+    address = "0000:c6:00.1"
+    versions = hardware._xrt_versions(report, address)
+    assert "2.21.0_20251206" in versions
+    assert "00525e2c" in versions
+    with pytest.raises(hardware.AccelerationError, match="did not list"):
+        hardware._xrt_versions(report, "0000:c7:00.1")
+    with pytest.raises(hardware.AccelerationError, match="did not list"):
+        hardware._xrt_versions(report.split("|[", maxsplit=1)[0], address)
+    with pytest.raises(hardware.AccelerationError, match="versions"):
+        hardware._xrt_versions(report.replace("amdxdna", "unknown"), address)
