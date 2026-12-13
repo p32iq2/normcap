@@ -4,6 +4,7 @@ from typing import NamedTuple
 
 class DetectionMode(enum.Flag):
     TESSERACT = enum.auto()
+    TEXT = TESSERACT
     CODES = enum.auto()
 
 

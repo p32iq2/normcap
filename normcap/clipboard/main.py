@@ -60,18 +60,25 @@ def copy_with_handler(text: str, handler_name: str) -> bool:
     return _copy(text=text, handler=Handler[handler_name.upper()])
 
 
-def copy(text: str) -> bool:
+def copy(text: str, *, persistent: bool = False) -> bool:
     """Copy text to system clipboard using compatible handlers.
 
     Args:
         text: Text to be copied.
+        persistent: Transfer ownership to another process before exiting.
 
     Returns:
         False, if an error has occurred and the text likely was not copied correctly.
         True, if no error occurred. Note that this is no guarantee that the text was
         actually copied, as it still depends on system capabilities.
     """
-    for handler in get_available_handlers():
+    handlers = get_available_handlers()
+    if persistent:
+        # The Qt clipboard can disappear when its event loop ends. Native
+        # clipboard utilities remain owners until another selection replaces it.
+        owners = (Handler.WLCLIPBOARD, Handler.XSEL, Handler.XCLIP)
+        handlers = [h for h in owners if h in handlers]
+    for handler in handlers:
         if _copy(text=text, handler=handler):
             return True
 

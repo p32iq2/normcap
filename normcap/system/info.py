@@ -355,7 +355,9 @@ def to_dict() -> dict:
         "resources_path": get_resources_path(),
         "tesseract_path": get_tesseract_bin_path(
             is_briefcase_package=is_briefcase_package()
-        ),
+        )
+        if is_briefcase_package() or shutil.which("tesseract")
+        else None,
         "tessdata_path": get_tessdata_path(
             config_directory=config_directory(),
             is_packaged=is_packaged(),

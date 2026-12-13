@@ -136,6 +136,10 @@ class MenuButton(QtWidgets.QToolButton):
         group = action.actionGroup()
         group_name = group.objectName() if group else None
 
+        if group_name == "ocr-choice":
+            key, value = action.data()
+            self.settings.setValue(key, value)
+            return
         if action_name == "close":
             self.com.on_close.emit("Clicked close in settings")
             return
@@ -196,6 +200,8 @@ class MenuButton(QtWidgets.QToolButton):
         # L10N: Section title in Main Menu
         self._add_title(menu, _("Detection"))
         self._add_detection_section(menu)
+        if sys.platform == "linux":
+            self._add_ocr_options(menu)
         menu.addSeparator()
         # L10N: Section title in Main Menu
         self._add_title(menu, _("Post-processing"))
@@ -269,6 +275,81 @@ class MenuButton(QtWidgets.QToolButton):
             )
         )
         menu.addAction(action)
+
+    def _show_hardware(self) -> None:
+        check = QtCore.QProcess(self)
+        check.setProcessChannelMode(QtCore.QProcess.ProcessChannelMode.MergedChannels)
+
+        def show() -> None:
+            self._show_message_box(bytes(check.readAll()).decode(errors="replace"))
+            check.deleteLater()
+
+        check.finished.connect(show)
+        check.start(sys.executable, ["-m", "normcap.detection.ocr.nemotron.hardware"])
+
+    def _add_ocr_options(self, menu: QtWidgets.QMenu) -> None:
+        options = menu.addMenu(_("OCR and background"))
+        tray = bool(self.settings.value("tray", False, type=bool))
+
+        def choice(title: str, key: str, values: dict, *, enabled: bool = True) -> None:
+            submenu = options.addMenu(title)
+            submenu.setEnabled(enabled)
+            group = QtGui.QActionGroup(submenu)
+            group.setObjectName("ocr-choice")
+            for value, label in values.items():
+                action = QtGui.QAction(label, group)
+                action.setObjectName(f"{key}-{value}")
+                action.setCheckable(True)
+                action.setChecked(
+                    str(self.settings.value(key, next(iter(values)))) == str(value)
+                )
+                action.setData((key, value))
+                submenu.addAction(action)
+
+        def toggle(title: str, key: str, *, enabled: bool = True) -> None:
+            group = QtGui.QActionGroup(options)
+            group.setObjectName("settings_group")
+            group.setExclusive(False)
+            action = QtGui.QAction(title, group)
+            action.setObjectName(key)
+            action.setCheckable(True)
+            action.setEnabled(enabled)
+            action.setChecked(
+                bool(self.settings.value(key, key == "cpu-fallback", type=bool))
+            )
+            options.addAction(action)
+
+        choice(
+            _("Engine"),
+            "ocr-engine",
+            {"tesseract": "Tesseract", "nemotron": _("Nemotron OCR v2 (English)")},
+        )
+        choice(
+            _("Nemotron execution"),
+            "execution-mode",
+            {"auto": _("Automatic"), "npu": "NPU", "cpu": "CPU"},
+        )
+        toggle(_("Allow CPU fallback"), "cpu-fallback")
+        options.addAction(_("NPU status")).triggered.connect(self._show_hardware)
+        options.addSeparator()
+        toggle(_("Start at login"), "start-at-login", enabled=tray)
+        choice(
+            _("Model retention"),
+            "model-retention",
+            {
+                "timeout": _("Release after inactivity"),
+                "release": _("Release after capture"),
+                "keep": _("Keep loaded"),
+            },
+            enabled=tray,
+        )
+        choice(
+            _("Idle timeout"),
+            "model-timeout",
+            {s: _("%s seconds") % s for s in (300, 30, 60, 600, 1800)},
+            enabled=tray
+            and self.settings.value("model-retention", "timeout") == "timeout",
+        )
 
     def _add_postprocessing_section(self, menu: QtWidgets.QMenu) -> None:
         postprocessing_group = QtGui.QActionGroup(menu)

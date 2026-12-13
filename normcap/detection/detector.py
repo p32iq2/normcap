@@ -1,5 +1,6 @@
 import logging
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6 import QtGui
@@ -12,13 +13,15 @@ logger = logging.getLogger(__name__)
 
 def detect(
     image: QtGui.QImage,
-    tesseract_bin_path: Path,
+    tesseract_bin_path: Path | None,
     tessdata_path: Path | None,
     language: str,
     *,
     detect_mode: DetectionMode,
     parse_text: bool,
-) -> list[DetectionResult]:
+    start_ocr: Callable[[QtGui.QImage], None] | None = None,
+) -> list[DetectionResult] | None:
+    """Return immediate results, or None when an asynchronous backend takes over."""
     ocr_result = None
     codes_result = None
 
@@ -31,7 +34,12 @@ def detect(
         logger.debug("Codes detected, skipping OCR.")
         return codes_result
 
-    if DetectionMode.TESSERACT in detect_mode:
+    if DetectionMode.TEXT in detect_mode:
+        if start_ocr:
+            start_ocr(image)
+            return None
+        if not tesseract_bin_path:
+            raise RuntimeError("Install Tesseract or select Nemotron in the OCR menu.")
         start_time = time.time()
         ocr_result = ocr.recognize.get_text_from_image(
             languages=language,

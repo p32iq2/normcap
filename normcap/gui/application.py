@@ -13,6 +13,7 @@ from normcap import app_id, clipboard, notification, screenshot
 from normcap.detection import detector, ocr
 from normcap.detection.models import DetectionMode, DetectionResult
 from normcap.gui import (
+    autostart,
     constants,
     introduction,
     notification_utils,
@@ -21,6 +22,7 @@ from normcap.gui import (
 )
 from normcap.gui.dbus_application_service import DBusApplicationService
 from normcap.gui.language_manager import LanguageManager
+from normcap.gui.neural import NeuralReader
 from normcap.gui.settings import Settings
 from normcap.gui.socket_server import SocketServer
 from normcap.gui.tray import SystemTray
@@ -113,14 +115,16 @@ class NormcapApp(QtWidgets.QApplication):
         self.clipboard_handler_name = args.get("clipboard_handler")
         self.notification_handler_name = args.get("notification_handler")
 
-        # Check if have screenshot permission and try to request if needed
-        self._verify_screenshot_permission()
+        self._init_recognition()
 
         # Show intro (and delay screenshot to not capute the intro)
-        if (
-            args.get("show_introduction") is None
-            and self.settings.value("show-introduction", type=bool)
-        ) or args.get("show_introduction") is True:
+        if not args.get("background_mode", False) and (
+            (
+                args.get("show_introduction") is None
+                and self.settings.value("show-introduction", type=bool)
+            )
+            or args.get("show_introduction") is True
+        ):
             self.show_introduction()
             delay_screenshot = True
         else:
@@ -148,6 +152,38 @@ class NormcapApp(QtWidgets.QApplication):
 
         # Defer non-crucial init to faster be interactive
         QtCore.QTimer.singleShot(50, self._delayed_init)
+
+    def _init_recognition(self) -> None:
+        self.reader = NeuralReader(self.settings)
+        self.reader.completed.connect(self._finish_detection)
+        self.reader.failed.connect(self._detection_error)
+        self.reader.status.connect(self._ocr_status)
+        self.aboutToQuit.connect(self.reader.release)
+        self.settings.com.on_value_changed.connect(self._settings_changed)
+        self._sync_login()
+        self.processing = False
+        self.exit_timer = QtCore.QTimer(self, singleShot=True)
+        self.exit_timer.timeout.connect(self._exit_application)
+
+    def _sync_login(self) -> None:
+        try:
+            autostart.sync(self.settings)
+        except OSError as exc:
+            QtWidgets.QMessageBox.warning(
+                None, "NormCap", f"Cannot update start at login: {exc}"
+            )
+
+    def _settings_changed(self, key: str, value: object) -> None:
+        if key in {"tray", "start-at-login"}:
+            self._sync_login()
+        if key in {"execution-mode", "cpu-fallback", "ocr-engine"}:
+            self.reader.release()
+        elif self.reader.worker and key in {"model-retention", "model-timeout", "tray"}:
+            self.reader.retain()
+
+    def _ocr_status(self, message: str) -> None:
+        logger.info("Nemotron: %s", message)
+        self.tray.setToolTip("NormCap — " + message)
 
     @QtCore.Slot()
     def show_introduction(self) -> None:
@@ -241,10 +277,12 @@ class NormcapApp(QtWidgets.QApplication):
 
     def _show_windows(self, delay_screenshot: bool) -> None:
         """Initialize child windows with method depending on system."""
-        if self.windows:
+        if self.windows or self.processing:
             logger.debug("Capture window(s) already open. Doing nothing.")
             return
 
+        self.exit_timer.stop()
+        self._verify_screenshot_permission()
         screenshots = self._take_screenshots(delay=delay_screenshot)
 
         for idx, image in enumerate(screenshots):
@@ -310,6 +348,9 @@ class NormcapApp(QtWidgets.QApplication):
 
     @QtCore.Slot()
     def _start_processing(self, rect: Rect, screen_idx: int) -> None:
+        if self.processing:
+            return
+        self.processing = True
         self._close_windows()
 
         QtCore.QTimer.singleShot(
@@ -323,42 +364,65 @@ class NormcapApp(QtWidgets.QApplication):
             image=self.display_screens[screen_idx].screenshot, rect=rect
         )
 
+        self._clear_screens()
         minimum_image_area = 100
         image_area = cropped_screenshot.width() * cropped_screenshot.height()
         if image_area < minimum_image_area:
+            self.processing = False
             logger.warning("Area of %spx is too small. Skip detection.", image_area)
             self._minimize_to_tray_or_exit(delay=0)
             return
 
-        tessdata_path = info.get_tessdata_path(
-            config_directory=info.config_directory(),
-            is_packaged=info.is_packaged(),
-        )
-        tesseract_bin_path = info.get_tesseract_bin_path(
-            is_briefcase_package=info.is_briefcase_package()
-        )
+        mode = DetectionMode(0)
+        if self.settings.value("detect-codes", type=bool):
+            mode |= DetectionMode.CODES
+        if self.settings.value("detect-text", type=bool):
+            mode |= DetectionMode.TEXT
+        neural = self.settings.value("ocr-engine") == "nemotron"
+        try:
+            results = detector.detect(
+                image=cropped_screenshot,
+                tesseract_bin_path=None
+                if neural or DetectionMode.TEXT not in mode
+                else info.get_tesseract_bin_path(info.is_briefcase_package()),
+                tessdata_path=info.get_tessdata_path(
+                    info.config_directory(), info.is_packaged()
+                ),
+                language=self.settings.value("language"),
+                detect_mode=mode,
+                parse_text=bool(self.settings.value("parse-text", type=bool)),
+                start_ocr=self.reader.start if neural else None,
+            )
+        except (RuntimeError, OSError) as exc:
+            self._detection_error(str(exc))
+            return
+        if results is not None:
+            self._finish_detection(results)
 
-        detection_mode = DetectionMode(0)
-        if bool(self.settings.value("detect-codes", type=bool)):
-            detection_mode |= DetectionMode.CODES
-        if bool(self.settings.value("detect-text", type=bool)):
-            detection_mode |= DetectionMode.TESSERACT
+    def _clear_screens(self) -> None:
+        for screen in self.display_screens:
+            screen.screenshot = QtGui.QImage()
 
-        results = detector.detect(
-            image=cropped_screenshot,
-            tesseract_bin_path=tesseract_bin_path,
-            tessdata_path=tessdata_path,
-            language=self.settings.value("language"),
-            detect_mode=detection_mode,
-            parse_text=bool(self.settings.value("parse-text", type=bool)),
-        )
+    def _detection_error(self, message: str) -> None:
+        self.processing = False
+        logger.error("%s", message)
+        if self.cli_mode:
+            self.exit(1)
+            return
+        QtWidgets.QMessageBox.warning(None, "NormCap", message)
+        self._minimize_to_tray_or_exit(delay=0)
 
+    def _finish_detection(self, results: list[DetectionResult]) -> None:
+        self.processing = False
         result_text = os.linesep.join(r.text for r in results)
 
-        if result_text and self.cli_mode:
+        if self.cli_mode:
             self._print_to_stdout_and_exit(text=result_text)
-        elif result_text:
-            self._copy_to_clipboard(text=result_text)
+            return
+        if result_text:
+            if self._copy_to_clipboard(text=result_text) is False:
+                self._minimize_to_tray_or_exit(delay=0)
+                return
         else:
             logger.warning("Nothing detected on selected region.")
 
@@ -368,20 +432,34 @@ class NormcapApp(QtWidgets.QApplication):
         self._minimize_to_tray_or_exit(delay=self._EXIT_DELAY_SECONDS)
         self.tray.show_completion_icon()
 
-    def _copy_to_clipboard(self, text: str) -> None:
+    def _copy_to_clipboard(self, text: str) -> bool:
         """Copy results to clipboard."""
         if self.clipboard_handler_name:
             logger.debug(
                 "Copy text to clipboard with %s",
                 self.clipboard_handler_name.upper(),
             )
-            clipboard.copy_with_handler(
+            success = clipboard.copy_with_handler(
                 text=text, handler_name=self.clipboard_handler_name
             )
         else:
             logger.debug("Copy text to clipboard")
-            clipboard.copy(text=text)
+            success = clipboard.copy(
+                text=text,
+                persistent=sys.platform == "linux"
+                and not info.is_flatpak()
+                and not self.settings.value("tray", type=bool),
+            )
+        if not success:
+            QtWidgets.QMessageBox.warning(
+                None,
+                "NormCap",
+                "Clipboard transfer failed. Install wl-clipboard on Wayland "
+                "or xclip on X11.",
+            )
+            return False
         self.com.on_copied_to_clipboard.emit()
+        return True
 
     @QtCore.Slot(str)
     def _print_to_stdout_and_exit(self, text: str) -> None:
@@ -428,9 +506,6 @@ class NormcapApp(QtWidgets.QApplication):
             self.settings.setValue("has-screenshot-permission", False)
             raise RuntimeError("No screenshot taken!")
 
-        for idx, image in enumerate(screens):
-            utils.save_image_in_temp_folder(image, postfix=f"_raw_screen{idx}")
-
         return screens
 
     def _delayed_init(self) -> None:
@@ -443,10 +518,14 @@ class NormcapApp(QtWidgets.QApplication):
         self._update_installed_languages()
 
     def _update_installed_languages(self) -> None:
+        try:
+            binary = info.get_tesseract_bin_path(info.is_briefcase_package())
+        except RuntimeError as exc:
+            logger.info("Tesseract unavailable: %s", exc)
+            self.installed_languages = []
+            return
         self.installed_languages = ocr.tesseract.get_languages(
-            tesseract_cmd=info.get_tesseract_bin_path(
-                is_briefcase_package=info.is_briefcase_package()
-            ),
+            tesseract_cmd=binary,
             tessdata_path=info.get_tessdata_path(
                 config_directory=info.config_directory(),
                 is_packaged=info.is_packaged(),
@@ -486,10 +565,10 @@ class NormcapApp(QtWidgets.QApplication):
 
         self.settings.setValue("language", active_languages)
 
-    @QtCore.Slot(bool)
+    @QtCore.Slot()
     def _exit_application(self, delay: Seconds = 0) -> None:
         if delay:
-            QtCore.QTimer.singleShot(int(delay * 1000), self._exit_application)
+            self.exit_timer.start(int(delay * 1000))
             return
 
         if hasattr(self, "tray"):
@@ -501,7 +580,6 @@ class NormcapApp(QtWidgets.QApplication):
             self._socket_server.close()
 
         logger.info("Exit normcap")
-        logger.debug("Debug images in %s%snormcap", utils.tempfile.gettempdir(), os.sep)
 
         # Not sure why, but quit doesn't work reliably if called directly
         QtCore.QTimer.singleShot(0, self.quit)
@@ -512,6 +590,7 @@ class NormcapApp(QtWidgets.QApplication):
     @QtCore.Slot()
     def _minimize_to_tray_or_exit(self, delay: Seconds) -> None:
         self._close_windows()
+        self._clear_screens()
         if self.settings.value("tray", type=bool):
             return
 

@@ -15,7 +15,7 @@ class AccelerationError(RuntimeError):
     """NPU unavailable or unable to prove execution."""
 
 
-def _device() -> str:
+def device_info() -> str:
     for node in SYSFS.glob("accel*"):
         pci = node / "device"
         if (pci / "vendor").read_text().strip() != "0x1022" or (
@@ -40,7 +40,7 @@ def _device() -> str:
 
 
 def probe() -> str:
-    device = _device()
+    device = device_info()
     tool = shutil.which("xrt-smi") or "/opt/xilinx/xrt/bin/xrt-smi"
     try:
         report = subprocess.run(  # noqa: S603

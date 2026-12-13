@@ -2,11 +2,8 @@
 
 import logging
 import sys
-import tempfile
-import time
 from collections.abc import Iterable
 from os import PathLike
-from pathlib import Path
 
 from PySide6 import QtGui
 
@@ -15,21 +12,6 @@ from normcap.detection.ocr import enhance, tesseract, transformer
 from normcap.detection.ocr.models import OEM, PSM, OcrResult, TessArgs
 
 logger = logging.getLogger(__name__)
-
-
-def _save_image_in_temp_folder(image: QtGui.QImage, postfix: str = "") -> None:
-    """For debugging it can be useful to store the cropped image."""
-    if logger.getEffectiveLevel() != logging.DEBUG:
-        return
-
-    temp_dir = Path(tempfile.gettempdir()) / "normcap"
-    temp_dir.mkdir(exist_ok=True)
-
-    now_str = time.strftime("%Y-%m-%d_%H-%M-%S", time.gmtime())
-    file_name = f"{now_str}{postfix}.png"
-
-    logger.debug("Save debug image as %s", temp_dir / file_name)
-    image.save(str(temp_dir / file_name))
 
 
 def get_text_from_image(
@@ -44,7 +26,6 @@ def get_text_from_image(
 ) -> list[DetectionResult]:
     """Apply OCR on selected image section."""
     image = enhance.preprocess(image, resize_factor=resize_factor, padding=padding_size)
-    _save_image_in_temp_folder(image, postfix="_enhanced")
 
     # TODO: Improve handling of tesseract_cmd and tessdata_path
     if sys.platform == "win32" and tessdata_path:

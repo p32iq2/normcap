@@ -27,6 +27,12 @@ def test_argparser_defaults_are_complete():
 
     # THEN an expected set of options should be present with default values
     expected_options = {
+        "ocr_engine",
+        "execution_mode",
+        "cpu_fallback",
+        "start_at_login",
+        "model_retention",
+        "model_timeout",
         "background_mode",
         "cli_mode",
         "clipboard_handler",
