@@ -875,6 +875,7 @@ dependencies = [
     { name = "jeepney" },
     { name = "pyside6-essentials" },
     { name = "shiboken6" },
+    { name = "typing-extensions" },
     { name = "zxing-cpp" },
 ]
 
@@ -912,7 +913,6 @@ dev = [
     { name = "tbump" },
     { name = "ty" },
     { name = "types-retry" },
-    { name = "typing-extensions" },
     { name = "zensical" },
     { name = "zizmor" },
 ]
@@ -923,6 +923,7 @@ requires-dist = [
     { name = "jeepney", specifier = "==0.9.0" },
     { name = "pyside6-essentials", specifier = "==6.12.0" },
     { name = "shiboken6", specifier = "==6.12.0" },
+    { name = "typing-extensions", specifier = ">=4.4.0" },
     { name = "zxing-cpp", specifier = "==3.1.1" },
 ]
 provides-extras = ["build"]
@@ -956,7 +957,6 @@ dev = [
     { name = "tbump", specifier = ">=6.9.0" },
     { name = "ty", specifier = ">=0.0.58" },
     { name = "types-retry", specifier = ">=0.9.9.4" },
-    { name = "typing-extensions", specifier = ">=4.4.0" },
     { name = "zensical", specifier = "==0.0.71" },
     { name = "zizmor", specifier = ">=1.31.1" },
 ]
