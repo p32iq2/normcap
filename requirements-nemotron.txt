@@ -1,0 +1,3 @@
+# In AMD's Linux environment use its own onnxruntime with the Vitis AI EP.
+numpy>=1.26,<2.3
+opencv-python-headless>=4.9,<4.13
