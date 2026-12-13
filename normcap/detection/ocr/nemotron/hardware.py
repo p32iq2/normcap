@@ -1,0 +1,103 @@
+"""Linux XDNA 2 and Ryzen AI preflight. No sessions or inference here."""
+
+import hashlib
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+PROVIDER = "VitisAIExecutionProvider"
+CONFIG = Path(__file__).with_name("vitisai_config.json")
+SYSFS = Path("/sys/class/accel")
+
+
+class AccelerationError(RuntimeError):
+    """NPU unavailable or unable to prove execution."""
+
+
+def _device() -> str:
+    for node in SYSFS.glob("accel*"):
+        pci = node / "device"
+        if (pci / "vendor").read_text().strip() != "0x1022" or (
+            pci / "device"
+        ).read_text().strip() != "0x17f0":
+            continue
+        if (pci / "driver").resolve().name != "amdxdna":
+            raise AccelerationError("Load the AMD amdxdna kernel driver.")
+        firmware = pci / "fw_version"
+        if not firmware.exists() or not (version := firmware.read_text().strip()):
+            raise AccelerationError(
+                "No NPU firmware version. Check linux-firmware and amdxdna."
+            )
+        path = Path("/dev/accel") / node.name
+        detail = f"XDNA 2 (1022:17f0), firmware {version}"
+        if not os.access(path, os.R_OK | os.W_OK):
+            raise AccelerationError(
+                f"{detail}. Check device access to {path} and render group."
+            )
+        return f"{detail}, revision {(pci / 'revision').read_text().strip()}"
+    raise AccelerationError("No AMD 1022:17f0 device. Check BIOS NPU and amdxdna.")
+
+
+def probe() -> str:
+    device = _device()
+    tool = shutil.which("xrt-smi") or "/opt/xilinx/xrt/bin/xrt-smi"
+    try:
+        report = subprocess.run(  # noqa: S603
+            [tool, "examine"], capture_output=True, text=True, check=True, timeout=10
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise AccelerationError("Install XRT and check xrt-smi examine.") from exc
+    if "0 devices found" in report or "amdxdna" not in report.lower():
+        raise AccelerationError("XRT did not confirm amdxdna. Check xrt-smi examine.")
+    import onnxruntime as ort
+
+    if PROVIDER not in ort.get_available_providers():
+        raise AccelerationError(
+            "Activate AMD's Ryzen AI Linux environment with the Vitis AI EP."
+        )
+    versions = [
+        line.strip()
+        for line in report.splitlines()
+        if line.strip().lower().startswith(("version", "amdxdna", "hash "))
+    ]
+    if not any(v.lower().startswith("version") for v in versions) or not any(
+        v.lower().startswith("amdxdna") for v in versions
+    ):
+        raise AccelerationError(
+            "Cannot identify XRT and amdxdna versions for safe cache reuse."
+        )
+    return f"{device}, ONNX Runtime {ort.__version__}, " + ", ".join(versions)
+
+
+def cache_root(hardware: str, runtime: str) -> Path:
+    from normcap.detection.ocr.nemotron.models import REVISION
+
+    root = os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache"
+    stamp = hashlib.sha256(CONFIG.read_bytes())
+    stamp.update(f"{REVISION}|{hardware}|{runtime}".encode())
+    return Path(root) / "normcap/vitisai" / stamp.hexdigest()[:24]
+
+
+def runtime_id() -> str:
+    """Include the actual provider build even if ORT's version is unchanged."""
+    import onnxruntime as ort
+
+    capi = Path(ort.__file__).parent / "capi"
+    libraries = sorted(capi.glob("*vitisai*.so*")) or sorted(capi.glob("*pybind*.so*"))
+    if not libraries:
+        raise AccelerationError(
+            "Unable to fingerprint Vitis AI. Check AMD runtime installation."
+        )
+    digest = hashlib.sha256()
+    for lib in libraries:
+        with lib.open("rb") as stream:
+            digest.update(hashlib.file_digest(stream, "sha256").digest())
+    return digest.hexdigest()
+
+
+if __name__ == "__main__":
+    try:
+        print(probe(), "(preflight only)")  # noqa: T201
+    except (OSError, RuntimeError, ImportError) as exc:
+        raise SystemExit(str(exc)) from exc

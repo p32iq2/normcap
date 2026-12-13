@@ -6,9 +6,9 @@ from collections.abc import Iterator
 
 import cv2
 import numpy as np
-import onnxruntime as ort
 
-from normcap.detection.ocr.nemotron import models
+from normcap.detection.ocr.nemotron import hardware, models
+from normcap.detection.ocr.nemotron.inference import Network
 from normcap.detection.ocr.nemotron.layout import Word, layout, stitch
 from normcap.detection.ocr.nemotron.preprocess import SIZE, Tile, tiles
 
@@ -113,7 +113,7 @@ def separate(
 
 
 class Pipeline:
-    def __init__(self) -> None:
+    def __init__(self, *, npu: bool = False) -> None:
         root = models.verify()
         self.chars = [
             "",
@@ -121,20 +121,17 @@ class Pipeline:
             "�",
             *json.loads((root / "charset.txt").read_text(encoding="utf8")),
         ]
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = 6
-        self.detector, self.recognizer = (
-            ort.InferenceSession(
-                str(root / (name + ".onnx")),
-                sess_options=opts,
-                providers=["CPUExecutionProvider"],
-            )
-            for name in (models.DETECTOR, models.RECOGNIZER)
+        cache = (
+            hardware.cache_root(hardware.probe(), hardware.runtime_id())
+            if npu
+            else None
         )
+        self.detector = Network(root / (models.DETECTOR + ".onnx"), cache)
+        self.recognizer = Network(root / (models.RECOGNIZER + ".onnx"), cache)
 
     def _recognize(self, features: np.ndarray, quad: np.ndarray) -> str:
         data = rectify(features, quad)
-        logits = self.recognizer.run(["logits"], {"input": data})[0][0]
+        logits = self.recognizer.run(data)[0][0]
         ids = logits.argmax(axis=1).tolist()
         if 1 in ids:
             ids = ids[: ids.index(1)]
@@ -159,11 +156,11 @@ class Pipeline:
         return result
 
     def _words(self, tile: Tile, data: np.ndarray) -> Iterator[Word]:
-        confidence, boxes, output = self.detector.run(None, {"input": data})
+        confidence, boxes, output = self.detector.run(data)
         candidates = list(regions(confidence[0], boxes[0]))
         split, gutters = separate(data, [quad for _, quad in candidates])
         if gutters:
-            confidence, boxes, output = self.detector.run(None, {"input": split})
+            confidence, boxes, output = self.detector.run(split)
             candidates = list(regions(confidence[0], boxes[0]))
         features = np.ascontiguousarray(output[0].transpose(1, 2, 0))
         for score, quad in candidates:
