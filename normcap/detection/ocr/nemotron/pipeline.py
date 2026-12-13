@@ -3,11 +3,12 @@
 import json
 import math
 from collections.abc import Iterator
+from pathlib import Path
 
 import cv2
 import numpy as np
 
-from normcap.detection.ocr.nemotron import hardware, models
+from normcap.detection.ocr.nemotron import deployment, hardware, models
 from normcap.detection.ocr.nemotron.inference import Network
 from normcap.detection.ocr.nemotron.layout import Word, layout, stitch
 from normcap.detection.ocr.nemotron.preprocess import SIZE, Tile, tiles
@@ -113,19 +114,19 @@ def separate(
 
 
 class Pipeline:
-    def __init__(self, *, npu: bool = False) -> None:
-        root = models.verify()
+    def __init__(self, *, npu: bool = False, staging: Path | None = None) -> None:
+        if npu:
+            cache = hardware.cache_root(hardware.probe(), hardware.runtime_id())
+            root = staging or deployment.resolve(cache)
+        else:
+            root = models.verify()
+            cache = None
         self.chars = [
             "",
             "",
             "�",
             *json.loads((root / "charset.txt").read_text(encoding="utf8")),
         ]
-        cache = (
-            hardware.cache_root(hardware.probe(), hardware.runtime_id())
-            if npu
-            else None
-        )
         self.detector = Network(root / (models.DETECTOR + ".onnx"), cache)
         self.recognizer = Network(root / (models.RECOGNIZER + ".onnx"), cache)
 

@@ -1,16 +1,14 @@
-"""Load FP32 graphs on CPU or compile with AMD's BF16 VAIML flow."""
+"""Run CPU graphs or precompiled AMD BF16 execution contexts."""
 
 import json
-import os
 import uuid
 from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
 
+from normcap.detection.ocr.nemotron.deployment import REPORT
 from normcap.detection.ocr.nemotron.hardware import CONFIG, PROVIDER, AccelerationError
-
-REPORT = "vitisai_ep_report.json"
 
 
 def check_execution(report: Path, profile: Path) -> str:
@@ -54,17 +52,15 @@ class Network:
             )
             return
 
-        self.directory = cache / path.stem
-        cache.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.directory = path.parent / path.stem
+        self.profiles = cache / "profiles"
+        self.profiles.mkdir(parents=True, exist_ok=True, mode=0o700)
         options.enable_profiling = True
-        options.profile_file_prefix = str(cache / f"{path.stem}-{uuid.uuid4().hex}")
-        os.environ["XLNX_ONNX_EP_REPORT_FILE"] = REPORT
-        settings = {
-            "config_file": str(CONFIG),
-            "cache_dir": str(cache),
-            "cache_key": path.stem,
-            "enable_cache_file_io_in_mem": "0",
-        }
+        options.profile_file_prefix = str(
+            self.profiles / f"{path.stem}-{uuid.uuid4().hex}"
+        )
+        options.add_session_config_entry("ep.context_enable", "0")
+        settings = {"config_file": str(CONFIG)}
         self.session = ort.InferenceSession(
             str(path),
             sess_options=options,
@@ -82,5 +78,5 @@ class Network:
         if self.directory and not self.evidence:
             profile = Path(self.session.end_profiling())
             self.evidence = check_execution(self.directory / REPORT, profile)
-            profile.replace(self.directory / "last-profile.json")
+            profile.replace(self.profiles / f"{self.directory.name}.json")
         return result
