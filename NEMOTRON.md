@@ -11,7 +11,9 @@ the device. With host access, XRT 2.21 and a temporary XRT 2.26.89 userspace
 probe both reached the device but failed to lock a 64 MiB mapping. The
 session's soft and hard locked-memory limits were both 8 MiB. The host's
 stock ONNX Runtime also lacks AMD's execution provider.
-No NPU timing, cache hit, numerical equivalence or speedup has been verified.
+The installed Python 3.12 wheel correctly surfaced this XRT failure in strict
+mode. Enabling fallback recognized the generated sample on CPU and released
+the worker. No NPU compilation, execution, reuse or speedup has been verified.
 
 ## Install from this checkout
 
@@ -45,11 +47,12 @@ directory from a machine that has the same revision.
 python -m pip install -r requirements-nemotron-cpu.txt
 python -m normcap.detection.ocr.nemotron.models --install
 python -m normcap.detection.ocr.nemotron.models
+python -m normcap.detection.ocr.nemotron.prepare cpu
 normcap --ocr-engine nemotron --execution-mode cpu --tray false
 ```
 
 Models live under `${XDG_DATA_HOME:-$HOME/.local/share}/normcap/nemotron/<AMD revision>`.
-Each worker verifies the graph, external weights and vocabulary before loading.
+Each CPU worker verifies the graph, external weights and vocabulary before loading.
 A failed check stops OCR and gives a repair command. Normal capture never
 downloads models. NormCap's existing optional update checker is off by default.
 
@@ -58,34 +61,94 @@ downloads models. NormCap's existing optional update checker is off by default.
 AMD's [Linux installation guide](https://ryzenai.docs.amd.com/en/latest/linux.html)
 for Ryzen AI 1.9 specifies Ubuntu 24.04 LTS, kernel 6.10 or newer, Python 3.12
 and recommends 64 GB RAM. This fork targets Strix Point and Krackan Point
-XDNA 2 devices with PCI ID `1022:17f0`. Enable the NPU in firmware.
-Follow AMD's instructions for matched XRT, amdxdna, firmware and Ryzen AI
-runtime packages. Run AMD's installation test first.
+XDNA 2 devices with PCI ID `1022:17f0`. The reference example targets
+Windows and Ryzen AI 1.9.1. The Linux 1.9.0 adaptation remains experimental.
 
-Use **a separate AMD-created virtual environment** with its compiler and
-Vitis AI build of ONNX Runtime. The stock CPU wheel can overwrite the AMD
-provider. Avoid installing the CPU requirements in this environment.
-Use the runtime's NumPy/OpenCV versions if already present and compatible.
+Enable the NPU in firmware. Follow AMD's guide for matched XRT (2.26.89),
+amdxdna and firmware. Check these **before** downloading the compiler.
+Run from the same account and session that will launch NormCap.
 
 ```sh
-source "$HOME/ryzen-ai-venv/bin/activate"
-xrt-smi examine
 ls -l /dev/accel/
 cat /sys/class/accel/accel*/device/fw_version
-python -c 'import onnxruntime as o; print(o.__version__, o.get_available_providers())'
-python -m pip install . -r requirements-nemotron.txt
-python -m pip check
-python -m normcap.detection.ocr.nemotron.hardware
-python -m normcap.detection.ocr.nemotron.models
-normcap --ocr-engine nemotron --execution-mode npu --cpu-fallback false -v info
+ulimit -Sl
+ulimit -Hl
+/opt/xilinx/xrt/bin/xrt-smi examine
 ```
 
-Use the actual activation path chosen during setup. The same user can share
-model files between environments. Check permissions on the accelerator node
-and the system's render group policy if access fails. If XRT cannot enumerate
-the device, resolve driver and firmware compatibility before testing ORT.
-A missing `VitisAIExecutionProvider` usually indicates the wrong interpreter
-or a CPU-only wheel. The hardware menu performs preflight only.
+Check render group membership if access fails. Stop here if XRT cannot
+enumerate the NPU. See the locked-memory section below. Debian 13 is outside
+AMD's documented Linux configuration.
+
+#### Build once in a separate environment
+
+Review [AMD's EULA and third-party notices](https://ryzenai.docs.amd.com/en/latest/licenses.html).
+If you agree, follow the **deb** installation section of AMD's guide.
+Use `-p "$HOME/ryzen-ai-build"` for a **new**, disposable Python environment.
+The installer can remove an existing environment there. Use
+`-c "$HOME/ryzen-ai-runtime"` for a separate native runtime installation.
+Keep the native installation outside the build environment. Run AMD's
+installation test. From the NormCap checkout, using the wheel built above,
+run the following commands. The source models must already pass CPU validation.
+
+```sh
+source "$HOME/ryzen-ai-build/bin/activate"
+python -m pip install dist/normcap-0.6.0-py3-none-any.whl
+python -c 'import cv2' || python -m pip install 'opencv-python-headless>=4.13,<5'
+python -c 'import onnx, onnxruntime as o; print(o.__version__, o.get_available_providers())'
+python -m normcap.detection.ocr.nemotron.hardware
+python -m normcap.detection.ocr.nemotron.prepare build
+python -m normcap.detection.ocr.nemotron.prepare verify
+deactivate
+```
+
+Use AMD's own NumPy and Vitis AI build of ONNX Runtime here. Installing
+the CPU requirements can replace the provider. The hardware command and
+menu check availability only. The build first requires exact CPU recognition
+of a generated text sample. It compiles both networks, checks for embedded
+EP contexts, clears scratch files and requires the same result from NPU OCR
+with per-network evidence. Only then does it switch the active model pair.
+A failed rebuild preserves the previous pair.
+
+#### Test a smaller runtime before retiring the build tools
+
+The following is an **unverified Linux deployment recipe** for AMD's native
+deployment libraries and matching Python binding. AMD's
+[application guide](https://ryzenai.docs.amd.com/en/latest/app_development.html)
+recommends embedded contexts. The exact minimum Linux library set still
+needs a hardware test. Keep the build environment available until this passes.
+Use a fresh shell outside any activated virtual environment.
+
+```sh
+run="$HOME/normcap-runtime"
+python3.12 -m venv "$run"
+"$run/bin/python" -m pip install dist/normcap-0.6.0-py3-none-any.whl -r requirements-nemotron-ryzenai.txt
+"$run/bin/python" -m pip install --no-deps --require-hashes -r requirements-vitisai.txt
+"$run/bin/python" -m pip check
+ln -s "$HOME/ryzen-ai-runtime/opt/amd/ryzenai/1.9.0" "$run/ryzenai"
+install -m 755 bundle/scripts/normcap-ryzenai-python "$run/bin/"
+launcher="$run/bin/normcap-ryzenai-python"
+cd "$HOME"
+"$launcher" -m normcap.detection.ocr.nemotron.hardware
+"$launcher" -m normcap.detection.ocr.nemotron.prepare verify
+"$launcher" -m normcap.detection.ocr.nemotron.prepare verify
+"$launcher" -m normcap --ocr-engine nemotron --execution-mode npu --cpu-fallback false -v info
+```
+
+The launcher clears inherited Python and library paths, loads XRT and points
+to the deployed libraries. Use it with `-m normcap` for keyboard shortcuts.
+Login startup uses it automatically when installed alongside the venv's Python.
+If dependency checks fail, a shared library is missing or either verification
+fails, keep the full environment and diagnose the named dependency there.
+Do not mix versions or copy arbitrary shared libraries into system paths.
+
+| Item | After the separate runtime passes |
+| --- | --- |
+| AMD installation archives | Can be removed. Retain license and notice files. |
+| Dedicated build venv, ONNX parser, compiler tools | Can be set aside after confirming the runtime works with the build directory unavailable. Recreate for rebuilds. |
+| XRT, driver, firmware, Ryzen AI native runtime, Vitis AI provider, Python app | Keep for NPU execution. Precompiling does not replace these. |
+| Compiled model pair, reports, manifest and vocabulary | Keep together in the XDG data directory. |
+| Source graphs and external weights | Keep for CPU mode, fallback and rebuilding. Only a verified strict NPU setup can operate without them. |
 
 ### Diagnose locked memory before installing the compiler
 
@@ -172,21 +235,24 @@ separate multilingual checkpoint is outside this static AMD export.
 
 ## Prove execution and measure reuse
 
-The first BF16 compilation can take several minutes. The worker uses the
-[AMD Vitis AI cache and operator report options](https://ryzenai.docs.amd.com/en/latest/modelrun.html).
-The cache under `${XDG_CACHE_HOME:-$HOME/.cache}/normcap/vitisai/` separates
-models and incorporates the model revision, configuration, device, firmware,
-XRT, driver, ORT version and provider build fingerprint. Closing NormCap
-leaves it intact. After a compiler change, use a fresh cache for comparison.
-Keep compiled artifacts local to the installation.
+Compilation is explicit and may take several minutes. Normal NPU captures
+load the saved contexts directly. See [AMD's cache and report options](https://ryzenai.docs.amd.com/en/latest/modelrun.html).
+The persistent deployment lives under
+`${XDG_DATA_HOME:-$HOME/.local/share}/normcap/nemotron/compiled/<target>/current`.
+Its target fingerprint includes the model revision, configuration, device,
+firmware, XRT, driver, ORT version and provider build. Rebuild after changing
+these or the compiler. Each worker checks the installed SHA-256 manifest.
+Keep the directory private and local. The manifest detects corruption but
+cannot authenticate files supplied by others.
 
 For each network's first inference the worker requires positive NPU/DPU
-assignment counts in `vitisai_ep_report.json` and a completed Vitis AI
-kernel event in the ORT profile. The last validated trace is saved as
-`last-profile.json` alongside that model's report. Unknown report schemas,
+assignment counts in the installed `<network>/vitisai_ep_report.json` and
+a completed Vitis AI kernel event in the ORT profile. Validated traces live
+under `${XDG_CACHE_HOME:-$HOME/.cache}/normcap/vitisai/<target>/profiles/`.
+Clearing this cache leaves the deployed contexts intact. Unknown report schemas,
 provider fallback or missing evidence fail the check. A blank selection may
-exercise only the detector. Use a text sample to exercise both networks.
-An EP event alone cannot establish full offload. Inspect the actual node
+exercise only the detector. Use `prepare verify` to exercise both networks.
+An EP event alone cannot establish full offload. Inspect actual node
 assignments, host partitions and hardware activity before reporting speedups.
 
 From the checkout run the CPU benchmark in the CPU environment and Tesseract
@@ -205,8 +271,8 @@ python -m tests.benchmark_ocr npu --compare-cpu /tmp/normcap-cpu.json > /tmp/nor
 find "$XDG_CACHE_HOME/normcap/vitisai" -type f
 ```
 
-Compare per-sample edits against CPU and ground truth. Verify compiler logs
-and unchanged compiled artifacts on the second run. Timing alone cannot
+Compare per-sample edits against CPU and ground truth. Compare runtime logs
+and verify that the compiled artifacts remain unchanged across launches. Timing alone cannot
 prove cache reuse. No automatic CPU fallback is used by the NPU benchmark.
 
 ### Development measurements
@@ -233,6 +299,8 @@ accuracy estimate.
 Run the optional real-model tests after installation with
 `NORMCAP_TEST_MODELS=1 python -m pytest -o addopts= tests/tests_detection/test_neural* tests/tests_gui/test_neural.py tests/integration/test_neural.py`.
 Install pytest, pytest-qt, Pillow and the optional OCR requirements first.
+The context format tests also use ONNX in the test environment. Set
+`NORMCAP_TEST_NPU=1` only when testing a deployed pair with actual hardware.
 For headless runs use Qt's offscreen platform. Real compositor, portal and
 clipboard tests require an accessible desktop session.
 
