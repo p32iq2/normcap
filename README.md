@@ -2,6 +2,12 @@
 
 # NormCap
 
+**Linux fork with optional Nemotron OCR v2.** See the
+[native installation, benchmarks and XDNA 2 validation guide](NEMOTRON.md).
+Tesseract remains the default. The Nemotron CPU path has been tested with
+real weights. The Linux NPU path still needs a hardware run. Release links
+and badges below belong to upstream NormCap.
+
 **_OCR powered screen-capture tool to capture information instead of images. For Linux,
 macOS and Windows._**
 
