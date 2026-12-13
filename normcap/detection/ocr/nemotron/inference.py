@@ -45,6 +45,7 @@ class Network:
     def __init__(self, path: Path, cache: Path | None) -> None:
         options = ort.SessionOptions()
         options.intra_op_num_threads = 6
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.evidence = ""
         self.directory = None
         if cache is None:

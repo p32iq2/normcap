@@ -28,6 +28,8 @@ class Tile:
     height: int
     left: int
     top: int
+    source_width: int
+    source_height: int
 
     def restore(self, points: np.ndarray) -> np.ndarray:
         scale = (
@@ -63,7 +65,7 @@ def tiles(rgb: np.ndarray) -> Iterator[tuple[Tile, np.ndarray]]:
                 value=(255, 255, 255),
             )
             yield (
-                Tile(x, y, w, h, left, top),
+                Tile(x, y, w, h, left, top, width, height),
                 np.ascontiguousarray(padded.transpose(2, 0, 1)[None], dtype=np.float32)
                 / 255,
             )

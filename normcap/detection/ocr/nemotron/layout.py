@@ -54,9 +54,11 @@ def _line(words: list[Word], origin: float, pitch: float) -> str:
         if gap < -1.5 * pitch:
             text = stitch(text, word.text, round(-gap / pitch))
         else:
-            adjacent = word.text.startswith(
-                tuple(".,:;!?)({]}[")
-            ) or previous.text.endswith((".", "(", "[", "{"))
+            adjacent = (
+                word.text.startswith(tuple(".,:;!?)({]}["))
+                or previous.text.endswith(("(", "[", "{"))
+                or previous.text == "."
+            )
             spaces = (
                 int(gap > (0.65 if adjacent else 0.18) * pitch)
                 if gap < 1.8 * pitch

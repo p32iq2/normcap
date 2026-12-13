@@ -176,10 +176,14 @@ class Pipeline:
             if not (0 <= cx < tile.width and 0 <= cy < tile.height):
                 continue
             margin = min(
-                left - tile.x,
-                top - tile.y,
-                tile.x + tile.width - right,
-                tile.y + tile.height - bottom,
+                left - tile.x if tile.x else EDGE_MARGIN,
+                top - tile.y if tile.y else EDGE_MARGIN,
+                tile.x + tile.width - right
+                if tile.x + tile.width < tile.source_width
+                else EDGE_MARGIN,
+                tile.y + tile.height - bottom
+                if tile.y + tile.height < tile.source_height
+                else EDGE_MARGIN,
             )
             if text := self._read(features, quad):
                 yield Word(
