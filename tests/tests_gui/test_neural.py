@@ -138,3 +138,19 @@ def test_real_worker(qtbot, temp_settings):
         assert not reader.idle.isActive()
     finally:
         reader.release()
+
+
+def test_missing_models_leave_no_worker(qtbot, temp_settings, tmp_path, monkeypatch):
+    pytest.importorskip("onnxruntime")
+    pytest.importorskip("cv2")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    temp_settings.setValue("execution-mode", "cpu")
+    reader = neural.NeuralReader(temp_settings)
+    image = QtGui.QImage(7, 13, QtGui.QImage.Format.Format_RGB32)
+    image.fill("white")
+    with qtbot.waitSignal(reader.failed, timeout=10000) as failure:
+        reader.start(image)
+    assert "--install" in failure.args[0]
+    assert reader.worker is None
+    assert not reader.pending
+    assert not any(tmp_path.iterdir())

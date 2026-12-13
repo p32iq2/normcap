@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import subprocess
 import sys
 import time
 from typing import Any, TypeAlias
@@ -173,7 +174,7 @@ class NormcapApp(QtWidgets.QApplication):
                 None, "NormCap", f"Cannot update start at login: {exc}"
             )
 
-    def _settings_changed(self, key: str, value: object) -> None:
+    def _settings_changed(self, key: str, _value: object) -> None:
         if key in {"tray", "start-at-login"}:
             self._sync_login()
         if key in {"execution-mode", "cpu-fallback", "ocr-engine"}:
@@ -257,9 +258,6 @@ class NormcapApp(QtWidgets.QApplication):
         window.com.on_esc_key_pressed.connect(
             lambda: self._minimize_to_tray_or_exit(delay=0)
         )
-        window.com.on_esc_key_pressed.connect(
-            lambda: self._minimize_to_tray_or_exit(delay=0)
-        )
         window.com.on_region_selected.connect(self.com.on_region_selected)
 
         if window.menu_button is not None:
@@ -283,12 +281,18 @@ class NormcapApp(QtWidgets.QApplication):
 
         self.exit_timer.stop()
         self._verify_screenshot_permission()
+        self.display_screens = info.screens()
         screenshots = self._take_screenshots(delay=delay_screenshot)
+        if len(screenshots) != len(self.display_screens):
+            self._detection_error(
+                "The monitor layout changed during capture. Please try again."
+            )
+            return
 
         for idx, image in enumerate(screenshots):
             self.display_screens[idx].screenshot = image
 
-        for index in range(len(info.screens())):
+        for index in range(len(self.display_screens)):
             self._create_window(index)
 
     @QtCore.Slot()
@@ -393,7 +397,7 @@ class NormcapApp(QtWidgets.QApplication):
                 parse_text=bool(self.settings.value("parse-text", type=bool)),
                 start_ocr=self.reader.start if neural else None,
             )
-        except (RuntimeError, OSError) as exc:
+        except (RuntimeError, OSError, subprocess.CalledProcessError) as exc:
             self._detection_error(str(exc))
             return
         if results is not None:
@@ -519,18 +523,22 @@ class NormcapApp(QtWidgets.QApplication):
 
     def _update_installed_languages(self) -> None:
         try:
-            binary = info.get_tesseract_bin_path(info.is_briefcase_package())
-        except RuntimeError as exc:
-            logger.info("Tesseract unavailable: %s", exc)
+            self.installed_languages = ocr.tesseract.get_languages(
+                tesseract_cmd=info.get_tesseract_bin_path(info.is_briefcase_package()),
+                tessdata_path=info.get_tessdata_path(
+                    config_directory=info.config_directory(),
+                    is_packaged=info.is_packaged(),
+                ),
+            )
+        except (
+            RuntimeError,
+            OSError,
+            ValueError,
+            subprocess.CalledProcessError,
+        ) as exc:
+            logger.warning("Tesseract language discovery failed: %s", exc)
             self.installed_languages = []
             return
-        self.installed_languages = ocr.tesseract.get_languages(
-            tesseract_cmd=binary,
-            tessdata_path=info.get_tessdata_path(
-                config_directory=info.config_directory(),
-                is_packaged=info.is_packaged(),
-            ),
-        )
         self._sanitize_language_setting()
 
     @QtCore.Slot()

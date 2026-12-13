@@ -16,7 +16,7 @@ DARK = 100
 def starts(length: int, span: int) -> list[int]:
     if length <= span:
         return [0]
-    steps = (length - span + span - OVERLAP - 1) // (span - OVERLAP)
+    steps = (length - OVERLAP - 1) // (span - OVERLAP)
     return [round(i * (length - span) / steps) for i in range(steps + 1)]
 
 

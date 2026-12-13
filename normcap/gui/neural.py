@@ -81,7 +81,13 @@ class NeuralReader(QtCore.QObject):
     def _receive(self) -> None:
         if not self.worker or not self.worker.canReadLine():
             return
-        data = json.loads(bytes(self.worker.readLine()))
+        try:
+            data = json.loads(bytes(self.worker.readLine()))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._failure(
+                "Invalid worker response. Check the installed NormCap version."
+            )
+            return
         if "error" in data:
             self._failure(data["error"])
             return

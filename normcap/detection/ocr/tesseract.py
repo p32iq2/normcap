@@ -6,7 +6,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 from ctypes import wintypes
 from os import PathLike, linesep
 from pathlib import Path
@@ -101,32 +100,10 @@ def get_languages(
     )
 
 
-def _move_to_normcap_temp_dir(input_file: Path, postfix: str) -> None:
-    """Move file to NormCap's debug image tempdir."""
-    if not input_file.exists():
-        logger.debug(
-            "Skip moving file to temp dir, it does not exist: %s", input_file.resolve()
-        )
-        return
-
-    normcap_temp_dir = Path(tempfile.gettempdir()) / "normcap"
-    normcap_temp_dir.mkdir(exist_ok=True)
-    now_str = time.strftime("%Y-%m-%d_%H-%M-%S", time.gmtime())
-    target_file = normcap_temp_dir / f"{now_str}{postfix}{input_file.suffix}"
-    target_file.unlink(missing_ok=True)
-
-    input_file.rename(target_file)
-
-
 def _run_tesseract(
     tesseract_bin_path: PathLike | str, image: QtGui.QImage, args: list[str]
 ) -> list[list[str]]:
     input_image_filename = "normcap_tesseract_input.png"
-
-    if logger.getEffectiveLevel() == logging.DEBUG:
-        args.extend(
-            ["-c", "tessedit_write_images=1", "-c", "tessedit_dump_pageseg_images=1"]
-        )
 
     with tempfile.TemporaryDirectory() as temp_dir:
         input_image_path = str((Path(temp_dir) / input_image_filename).resolve())
@@ -145,16 +122,6 @@ def _run_tesseract(
         ]
 
         _ = _run_command(cmd_args=cmd_args)
-
-        if logger.getEffectiveLevel() == logging.DEBUG:
-            _move_to_normcap_temp_dir(
-                input_file=Path(f"{input_image_path}.processed.tif"),
-                postfix="_processed_by_tesseract",
-            )
-            _move_to_normcap_temp_dir(
-                input_file=Path(f"{input_image_path}_debug.pdf"),
-                postfix="_segmented_by_tesseract",
-            )
 
         with Path(f"{input_image_path}.tsv").open(encoding="utf-8") as fh:
             tsv_file = csv.reader(fh, delimiter="\t", quotechar=None)
