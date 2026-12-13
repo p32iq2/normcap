@@ -41,7 +41,7 @@ def source(name: str) -> str:
             "https://huggingface.co/nvidia/nemotron-ocr-v2/"
             f"resolve/{NVIDIA}/v2_english/charset.txt"
         )
-    return BASE + name.split("_")[0] + "/" + name
+    return BASE + name.split("_", maxsplit=1)[0] + "/" + name
 
 
 def matches(path: Path, expected: str) -> bool:
@@ -59,15 +59,16 @@ def verify(*, install: bool = False) -> Path:
             continue
         if not install:
             raise RuntimeError(
-                f"Missing or corrupt {target}. Run python -m normcap.detection.ocr.nemotron.models --install"
+                f"Missing or corrupt {target}. Run "
+                "python -m normcap.detection.ocr.nemotron.models --install"
             )
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
         with tempfile.TemporaryDirectory(dir=root) as tmp:
             path = Path(tmp) / name
             with (
-                urllib.request.urlopen(source(name), timeout=90) as response,
+                urllib.request.urlopen(source(name), timeout=90) as response,  # noqa: S310
                 path.open("wb") as out,
-            ):  # noqa: S310
+            ):
                 shutil.copyfileobj(response, out)
             if not matches(path, digest):
                 raise RuntimeError(f"SHA-256 mismatch for {name}. Download discarded.")
