@@ -12,10 +12,18 @@ probe both reached the device but failed to lock a 64 MiB mapping. The
 session's soft and hard locked-memory limits were both 8 MiB. The host's
 stock ONNX Runtime also lacks AMD's execution provider. A user-run probe
 with a temporary 128 MiB limit successfully listed the Strix NPU on XRT
-2.21.0. This proves enumeration only. The ordinary session still had 8 MiB.
+2.21.0. The ordinary desktop session still had 8 MiB.
+
+The user then ran `xrt-smi validate` on the same NPU in Default power mode.
+All three driver tests passed. XRT reported 51.0 TOPS for GEMM, 54.0 µs
+average latency and 82,980 operations/s average throughput. These are
+independent diagnostic workloads. They do not predict OCR speed or accuracy.
+No change to the power mode was needed.
+
 The installed Python 3.12 wheel correctly surfaced this XRT failure in strict
 mode. Enabling fallback recognized the generated sample on CPU and released
-the worker. No NPU compilation, execution, reuse or speedup has been verified.
+the worker. Nemotron compilation, NPU execution, context reuse and OCR
+speedup remain unverified.
 
 ## Install from this checkout
 
@@ -174,9 +182,25 @@ sudo /usr/bin/prlimit --memlock=134217728:134217728 -- /usr/bin/setpriv --reuid=
 The probe limit expires when the command exits. For a separate driver test,
 repeat it with `validate` in place of `examine`. This runs XRT's own validation
 workload. Inference may require more memory. If the temporary limit resolves
-enumeration, arrange a sufficient per-user session limit
-with the administrator, then sign in again and check the normal launcher
-environment. See the [AMD driver FAQ](https://github.com/amd/xdna-driver#faq).
+enumeration, you can test the build and runtime in one dedicated Bash
+terminal. If both limits are still 8192 KiB, the following raises them to
+128 MiB for that shell and its future children. Only the limit change uses
+administrator privileges. Close the shell after testing.
+
+```sh
+sudo /usr/bin/prlimit --pid "$$" --memlock=134217728:134217728
+ulimit -Sl
+ulimit -Hl
+/opt/xilinx/xrt/bin/xrt-smi examine
+```
+
+Run the build and verification commands in that terminal. An existing
+desktop or tray process keeps its original limits. Before configuring a
+permanent allowance, establish what the actual models require. Check both
+the login shell and `systemctl --user show -p DefaultLimitMEMLOCK` for
+launchers started by the desktop. See the
+[AMD driver FAQ](https://github.com/amd/xdna-driver#faq) and
+[systemd service limits](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Process%20Properties).
 Do not run NormCap as root.
 
 ## Capture, retention and privacy
