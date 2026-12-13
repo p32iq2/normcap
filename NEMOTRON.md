@@ -120,6 +120,42 @@ EP contexts, clears scratch files and requires the same result from NPU OCR
 with per-network evidence. Only then does it switch the active model pair.
 A failed rebuild preserves the previous pair.
 
+#### Debian 13 installation notes
+
+The local test used CPython 3.12.16, NumPy 2.5.3, OpenCV 4.14 and AMD's
+`onnxruntime-vitisai` 1.30.0. The native runtime came from
+[AMD's Linux 1.9.0 archive](https://download.amd.com/opendownload/RyzenAI/1.9.0/ryzen-ai-runtime_1.9.0-1_amd64.deb).
+After accepting AMD's terms, the following extracts the libraries into
+a user directory without registering packages, drivers or system services.
+The digest pins the copy retrieved during development. It is not a vendor
+signature.
+
+```sh
+echo '7928fef49241f301d04287b06872d6ee051afad45125206e9a9240c27b1e4622  ryzen-ai-runtime_1.9.0-1_amd64.deb' | sha256sum --check - &&
+    dpkg-deb -x ryzen-ai-runtime_1.9.0-1_amd64.deb "$HOME/ryzen-ai-runtime"
+```
+
+On this host glibc 2.42 reported `cannot enable executable stack` during
+import. The verified wheel's `onnxruntime_pybind11_state.so` requests an
+executable stack. For this exact error, in the affected virtual environment,
+check the stack marking and clear it on the isolated binding only. Use
+patchelf 0.19.3 or another version with `--clear-execstack`. This modifies
+the installed copy. Reinstalling the wheel restores the original binding.
+
+```sh
+binding="$VIRTUAL_ENV/lib/python3.12/site-packages/onnxruntime/capi/onnxruntime_pybind11_state.so"
+patchelf --print-execstack "$binding"
+# Only if the output is "execstack: X" on this specific binding
+patchelf --clear-execstack "$binding"
+patchelf --print-execstack "$binding"
+python -c 'import onnxruntime as o; print(o.get_available_providers())'
+```
+
+Both Python environments imported successfully with a non-executable stack.
+The build environment also needs `onnx==1.22.0` for context inspection.
+Use the same runtime libraries in both environments. Never disable stack
+protection system-wide.
+
 #### Test a smaller runtime before retiring the build tools
 
 The following is an **unverified Linux deployment recipe** for AMD's native
@@ -144,6 +180,12 @@ cd "$HOME"
 "$launcher" -m normcap.detection.ocr.nemotron.prepare verify
 "$launcher" -m normcap --ocr-engine nemotron --execution-mode npu --cpu-fallback false -v info
 ```
+
+The AMD wheel declares `voe==1.9.0` as a dependency. The reduced setup uses
+the native deployment libraries from the deb in place of the separate
+2.8 GB VOE wheel, so `pip check` reports this missing Python distribution.
+This is specific to this experiment. For AMD's full Python tooling use
+the official installer. Investigate any additional missing dependencies.
 
 The launcher clears inherited Python and library paths, loads XRT and points
 to the deployed libraries. Use it with `-m normcap` for keyboard shortcuts.
@@ -323,6 +365,11 @@ Levenshtein edits including spaces, punctuation and line breaks.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Nemotron CPU | 24 | 1.88% | 305 ms | 2.398 s | 2.006 s | 2,213 MiB |
 | Tesseract | 16 | 1.25% | 11 ms | 106 ms | 82 ms | 78 MiB |
+
+A follow-up run with the AMD 1.30.0 CPU provider on Python 3.12 reproduced
+every recognized string across all 14 cases. Initialization took 247 ms,
+the first capture including initialization took 2.285 s, and the median
+warm capture took 1.947 s. The repeat Tesseract warm median was 74.5 ms.
 
 Timing covers OCR from an in-memory QImage, excluding interpreter startup,
 selection UI, notifications and clipboard transfer. Tesseract launches its
