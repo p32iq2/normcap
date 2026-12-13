@@ -105,3 +105,61 @@ Device(s) Present
         hardware._xrt_versions(report.split("|[", maxsplit=1)[0], address)
     with pytest.raises(hardware.AccelerationError, match="versions"):
         hardware._xrt_versions(report.replace("amdxdna", "unknown"), address)
+
+
+def test_no_memory_prompt_by_default(monkeypatch):
+    monkeypatch.delenv("NORMCAP_XRT_MEMLOCK", raising=False)
+    monkeypatch.setattr(hardware, "device_info", lambda: ("0000:c6:00.1", "XDNA 2"))
+    monkeypatch.setattr(hardware, "_request_memlock", lambda: pytest.fail("Prompted"))
+    monkeypatch.setattr(
+        hardware.subprocess,
+        "run",
+        lambda *args, **kwargs: hardware.subprocess.CompletedProcess([], 0, ""),
+    )
+    with pytest.raises(hardware.AccelerationError, match="did not list"):
+        hardware.probe()
+
+
+def test_memlock_scoped_to_current_process(monkeypatch):
+    resource = pytest.importorskip("resource")
+    original = 8 * 1024 * 1024
+    target = 128 * 1024 * 1024
+    limits = iter([(original, original), (target, target)])
+    monkeypatch.setattr(resource, "getrlimit", lambda which: next(limits))
+    calls = []
+    monkeypatch.setattr(
+        hardware.subprocess, "run", lambda cmd, **kwargs: calls.append(cmd)
+    )
+    hardware._request_memlock()
+    assert calls == [
+        [
+            "/usr/bin/pkexec",
+            "--disable-internal-agent",
+            "/usr/bin/prlimit",
+            "--pid",
+            str(hardware.os.getpid()),
+            f"--memlock={target}:{target}",
+        ]
+    ]
+
+
+def test_memlock_declined(monkeypatch):
+    resource = pytest.importorskip("resource")
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (8388608, 8388608))
+
+    def decline(cmd, **kwargs):
+        raise hardware.subprocess.CalledProcessError(126, cmd, stderr="Cancelled")
+
+    monkeypatch.setattr(hardware.subprocess, "run", decline)
+    with pytest.raises(hardware.AccelerationError, match="Cancelled"):
+        hardware._request_memlock()
+
+
+@pytest.mark.parametrize("hard", [134217728, 268435456, -1])
+def test_soft_limit_only(monkeypatch, hard):
+    resource = pytest.importorskip("resource")
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (8388608, hard))
+    changes = []
+    monkeypatch.setattr(resource, "setrlimit", lambda which, pair: changes.append(pair))
+    hardware._request_memlock()
+    assert changes == [(134217728, hard)]

@@ -10,6 +10,7 @@ from pathlib import Path
 PROVIDER = "VitisAIExecutionProvider"
 CONFIG = Path(__file__).with_name("vitisai_config.json")
 SYSFS = Path("/sys/class/accel")
+XRT_MEMLOCK = 128 * 1024 * 1024
 
 
 class AccelerationError(RuntimeError):
@@ -67,8 +68,49 @@ def _xrt_failure(error: subprocess.CalledProcessError) -> str:
     return f"xrt-smi examine failed ({error.returncode}): {detail[-500:]}"
 
 
+def _request_memlock() -> None:
+    """Opt in only in a dedicated NPU process. The GUI must never call this."""
+    import resource
+
+    soft, hard = resource.getrlimit(resource.RLIMIT_MEMLOCK)
+    if soft == resource.RLIM_INFINITY or soft >= XRT_MEMLOCK:
+        return
+    if hard == resource.RLIM_INFINITY or hard >= XRT_MEMLOCK:
+        resource.setrlimit(resource.RLIMIT_MEMLOCK, (XRT_MEMLOCK, hard))
+        return
+
+    # Ask the local desktop agent to authorize only prlimit on this PID.
+    # Never run Python or the OCR worker with elevated privileges.
+    try:
+        subprocess.run(  # noqa: S603
+            [
+                "/usr/bin/pkexec",
+                "--disable-internal-agent",
+                "/usr/bin/prlimit",
+                "--pid",
+                str(os.getpid()),
+                f"--memlock={XRT_MEMLOCK}:{XRT_MEMLOCK}",
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        detail = getattr(exc, "stderr", None) or str(exc)
+        raise AccelerationError(
+            "Could not authorize a temporary 128 MiB XRT limit. "
+            f"Check the desktop authentication agent. {detail.strip()}"
+        ) from exc
+    if resource.getrlimit(resource.RLIMIT_MEMLOCK)[0] != XRT_MEMLOCK:
+        raise AccelerationError("Temporary XRT memory limit did not take effect.")
+
+
 def probe() -> str:
     address, device = device_info()
+    if os.getenv("NORMCAP_XRT_MEMLOCK") == "1":
+        _request_memlock()
     tool = shutil.which("xrt-smi") or "/opt/xilinx/xrt/bin/xrt-smi"
     try:
         report = subprocess.run(  # noqa: S603

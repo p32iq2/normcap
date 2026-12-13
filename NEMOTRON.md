@@ -181,27 +181,35 @@ sudo /usr/bin/prlimit --memlock=134217728:134217728 -- /usr/bin/setpriv --reuid=
 
 The probe limit expires when the command exits. For a separate driver test,
 repeat it with `validate` in place of `examine`. This runs XRT's own validation
-workload. Inference may require more memory. If the temporary limit resolves
-enumeration, you can test the build and runtime in one dedicated Bash
-terminal. If both limits are still 8192 KiB, the following raises them to
-128 MiB for that shell and its future children. Only the limit change uses
-administrator privileges. Close the shell after testing.
+workload. Inference may require more memory.
+
+#### Keep the 8 MiB desktop limit
+
+If the temporary probe succeeds, use the optional per-process setting below
+from the build environment. For the second command use the runtime launcher
+defined above. The same prefix works with `prepare verify`.
 
 ```sh
-sudo /usr/bin/prlimit --pid "$$" --memlock=134217728:134217728
-ulimit -Sl
-ulimit -Hl
-/opt/xilinx/xrt/bin/xrt-smi examine
+NORMCAP_XRT_MEMLOCK=1 python -m normcap.detection.ocr.nemotron.prepare build
+NORMCAP_XRT_MEMLOCK=1 "$launcher" -m normcap --ocr-engine nemotron --execution-mode npu --cpu-fallback false
 ```
 
-Run the build and verification commands in that terminal. An existing
-desktop or tray process keeps its original limits. Before configuring a
-permanent allowance, establish what the actual models require. Check both
-the login shell and `systemctl --user show -p DefaultLimitMEMLOCK` for
-launchers started by the desktop. See the
-[AMD driver FAQ](https://github.com/amd/xdna-driver#faq) and
-[systemd service limits](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Process%20Properties).
-Do not run NormCap as root.
+With this option the dedicated NPU process requests a 128 MiB allowance.
+If its hard limit is lower, the desktop may ask you to authorize
+`/usr/bin/prlimit` via polkit. Only the resource limit utility runs with
+administrator privileges. The worker, compiler and GUI run as your normal
+account. Denying the request causes an NPU error and respects the configured
+CPU fallback. Without the option NormCap never asks for elevation.
+
+The worker's limit expires automatically with the process. The GUI,
+clipboard helper, parent shell and desktop settings are unaffected. A retained
+tray worker keeps its allowance until released. Choose **release** to end it
+after each capture. New workers can require a new authorization. Run
+`ulimit -Sl` and `ulimit -Hl` in the parent shell to check its unchanged
+limits before and after capture. Do not run NormCap as root.
+
+See the [AMD driver FAQ](https://github.com/amd/xdna-driver#faq) and
+[Linux resource limits](https://man7.org/linux/man-pages/man2/getrlimit.2.html).
 
 ## Capture, retention and privacy
 
