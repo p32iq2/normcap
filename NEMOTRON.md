@@ -5,10 +5,12 @@ The Git remote `upstream` tracks dynobo's repository. Use `git fetch upstream`
 and review `git log HEAD..upstream/main` before merging upstream changes.
 
 **Validation status** — Nemotron FP32 CPU and Tesseract ran on real inputs.
-The BF16 path is experimental. The development host exposed an AMD Ryzen AI 9
-HX PRO 370 and firmware 255.0.5.35 in sysfs, but no accessible
-`/dev/accel/accel0`. XRT 2.21 reported zero devices. Debian 13 with Python
-3.13 and stock ONNX Runtime also differs from AMD's supported environment.
+The BF16 path is experimental. On the Debian 13 development host, the AMD Ryzen AI 9
+HX PRO 370 exposed an NPU Strix with firmware 255.0.5.35. The sandbox hid
+the device. With host access, XRT 2.21 and a temporary XRT 2.26.89 userspace
+probe both reached the device but failed to lock a 64 MiB mapping. The
+session's soft and hard locked-memory limits were both 8 MiB. The host's
+stock ONNX Runtime also lacks AMD's execution provider.
 No NPU timing, cache hit, numerical equivalence or speedup has been verified.
 
 ## Install from this checkout
@@ -84,6 +86,31 @@ and the system's render group policy if access fails. If XRT cannot enumerate
 the device, resolve driver and firmware compatibility before testing ORT.
 A missing `VitisAIExecutionProvider` usually indicates the wrong interpreter
 or a CPU-only wheel. The hardware menu performs preflight only.
+
+### Diagnose locked memory before installing the compiler
+
+XRT opens the accelerator and allocates a device heap. The Ryzen AI compiler
+converts ONNX graphs for the device. The Vitis AI execution provider runs
+compiled partitions through XRT. Installing the compiler cannot repair a
+locked-memory failure in XRT.
+
+If `xrt-smi examine` reports `mmap` with `err=-11`, compare the requested
+byte count with `ulimit -Sl` and `ulimit -Hl` (KiB). A 67,108,864-byte
+locked mapping requires at least 65,536 KiB of allowance. Test the installed
+XRT without modifying drivers or permanent settings. On the affected host
+the following command grants only the probe a 128 MiB limit, dropping back
+to the invoking account before XRT runs. Run it locally in a regular user
+terminal if an administrator authorizes the change.
+
+```sh
+sudo /usr/bin/prlimit --memlock=134217728:134217728 -- /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups -- /opt/xilinx/xrt/bin/xrt-smi examine
+```
+
+The probe limit expires when the command exits. Inference may require more.
+If this resolves enumeration, arrange a sufficient per-user session limit
+with the administrator, then sign in again and check the normal launcher
+environment. See the [AMD driver FAQ](https://github.com/amd/xdna-driver#faq).
+Do not run NormCap as root.
 
 ## Capture, retention and privacy
 

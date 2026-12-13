@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -39,6 +40,29 @@ def device_info() -> str:
     raise AccelerationError("No AMD 1022:17f0 device. Check BIOS NPU and amdxdna.")
 
 
+def _xrt_failure(error: subprocess.CalledProcessError) -> str:
+    """Explain XRT's locked device-heap allocation failure when limits confirm it."""
+    import resource
+
+    detail = (error.stderr or error.stdout or "").strip()
+    allocation = re.search(r"mmap\(.*?len=(\d+).*?flags=(\d+).*?err=-11", detail)
+    if allocation:
+        length, flags = map(int, allocation.groups())
+        map_locked = 0x2000  # Linux x86-64 MAP_LOCKED
+        soft, hard = resource.getrlimit(resource.RLIMIT_MEMLOCK)
+        if flags & map_locked and soft != resource.RLIM_INFINITY and soft < length:
+            limit = (
+                "hard" if hard != resource.RLIM_INFINITY and hard < length else "soft"
+            )
+            return (
+                f"XRT requested {length // 1024} KiB of locked memory, "
+                f"but the session allows {soft // 1024} KiB. "
+                f"Check ulimit -l and raise the {limit} memlock limit before "
+                "launching NormCap. Retry xrt-smi examine."
+            )
+    return f"xrt-smi examine failed ({error.returncode}): {detail[-500:]}"
+
+
 def probe() -> str:
     device = device_info()
     tool = shutil.which("xrt-smi") or "/opt/xilinx/xrt/bin/xrt-smi"
@@ -46,6 +70,8 @@ def probe() -> str:
         report = subprocess.run(  # noqa: S603
             [tool, "examine"], capture_output=True, text=True, check=True, timeout=10
         ).stdout
+    except subprocess.CalledProcessError as exc:
+        raise AccelerationError(_xrt_failure(exc)) from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise AccelerationError("Install XRT and check xrt-smi examine.") from exc
     if "0 devices found" in report or "amdxdna" not in report.lower():

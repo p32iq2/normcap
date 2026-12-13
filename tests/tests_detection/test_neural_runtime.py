@@ -50,3 +50,32 @@ def test_no_accelerator(tmp_path, monkeypatch):
     monkeypatch.setattr(hardware, "SYSFS", tmp_path)
     with pytest.raises(hardware.AccelerationError, match="amdxdna"):
         hardware.probe()
+
+
+@pytest.mark.parametrize(
+    ("limit", "expected"), [(8388608, "hard memlock"), (134217728, "soft memlock")]
+)
+def test_xrt_memory_limit(monkeypatch, limit, expected):
+    resource = pytest.importorskip("resource")
+    monkeypatch.setattr(hardware, "device_info", lambda: "XDNA 2")
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (8388608, limit))
+
+    def examine(*args, **kwargs):
+        raise hardware.subprocess.CalledProcessError(
+            1,
+            "xrt-smi",
+            stderr="mmap(addr=0x0, len=67108864, prot=3, flags=8209, "
+            "offset=4294967296) failed (err=-11)",
+        )
+
+    monkeypatch.setattr(hardware.subprocess, "run", examine)
+    with pytest.raises(hardware.AccelerationError, match=expected):
+        hardware.probe()
+
+
+def test_preserve_unrelated_xrt_failure():
+    pytest.importorskip("resource")
+    error = hardware.subprocess.CalledProcessError(
+        1, "xrt-smi", stderr="firmware mismatch"
+    )
+    assert "firmware mismatch" in hardware._xrt_failure(error)
