@@ -154,3 +154,17 @@ def test_missing_models_leave_no_worker(qtbot, temp_settings, tmp_path, monkeypa
     assert reader.worker is None
     assert not reader.pending
     assert not any(tmp_path.iterdir())
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="XDG autostart")
+def test_login_uses_runtime_launcher(tmp_path, temp_settings, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))
+    monkeypatch.setattr(sys, "prefix", str(tmp_path))
+    launcher = tmp_path / "normcap-ryzenai-python"
+    launcher.touch(mode=0o700)
+    temp_settings.setValue("tray", True)
+    temp_settings.setValue("start-at-login", True)
+    autostart.sync(temp_settings)
+    [path] = (tmp_path / "autostart").glob("*.desktop")
+    assert f'Exec="{launcher}" -m normcap --background-mode' in path.read_text()

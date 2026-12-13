@@ -1,0 +1,3 @@
+# AMD Ryzen AI 1.9.0 Linux index. Install only after reviewing AMD's terms.
+https://pypi.amd.com/acas/ryzenai/1.9.0/linux/simple/onnxruntime-vitisai/onnxruntime_vitisai-1.30.0-py3-none-linux_x86_64.whl \
+    --hash=sha256:e70d555e840d22cd1ccbc212a7d7aeffb7a8ac12d44a4d853b8699ab58e975d1

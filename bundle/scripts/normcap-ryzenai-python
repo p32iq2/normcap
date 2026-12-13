@@ -1,0 +1,22 @@
+#!/bin/bash
+# Install beside the runtime venv's Python. Works from desktop launchers too.
+set -e
+bin=$(cd -- "$(dirname -- "$0")" && pwd -P)
+runtime="$bin/../ryzenai"
+if [[ ! -d "$runtime/deployment/lib" || ! -d "$runtime/onnxruntime/lib" ]]; then
+    echo "Missing AMD runtime. Link $runtime to the Ryzen AI 1.9.0 installation." >&2
+    exit 1
+fi
+
+# Prevent an activated compiler environment from masking missing runtime files.
+unset PYTHONPATH PYTHONHOME VIRTUAL_ENV XILINX_VITIS XILINX_VITIS_AIETOOLS
+unset LD_LIBRARY_PATH XILINX_XRT
+export PATH="$bin:/usr/local/bin:/usr/bin:/bin"
+if [[ -f /opt/xilinx/xrt/setup.sh ]]; then
+    source /opt/xilinx/xrt/setup.sh >/dev/null
+fi
+export RYZEN_AI_INSTALLATION_PATH="$(readlink -f "$runtime")"
+export RYZEN_AI_PATH="$RYZEN_AI_INSTALLATION_PATH"
+capi="$bin/../lib/python3.12/site-packages/onnxruntime/capi"
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$capi:$runtime/deployment/lib:$runtime/onnxruntime/lib"
+exec "$bin/python" "$@"

@@ -21,7 +21,11 @@ def sync(settings: QtCore.QSettings) -> None:
         return
 
     # Escape both Desktop Entry string and quoted Exec argument metacharacters.
-    python = sys.executable.replace("\\", "\\\\\\\\").replace("%", "%%")
+    executable = Path(sys.executable)
+    launcher = executable.with_name("normcap-ryzenai-python")
+    if sys.prefix != sys.base_prefix and os.access(launcher, os.X_OK):
+        executable = launcher
+    python = str(executable).replace("\\", "\\\\\\\\").replace("%", "%%")
     for char in ('"', "$", "`"):
         python = python.replace(char, "\\\\" + char)
     entry = (

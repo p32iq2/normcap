@@ -1,0 +1,8 @@
+# Python 3.12, x86-64 Linux. The AMD installer pins this NumPy version.
+numpy==2.5.3
+opencv-python-headless>=4.13,<5
+flatbuffers
+packaging
+protobuf
+sympy
+coloredlogs
