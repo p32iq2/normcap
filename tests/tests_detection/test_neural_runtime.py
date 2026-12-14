@@ -123,7 +123,7 @@ def test_no_memory_prompt_by_default(monkeypatch):
 def test_memlock_scoped_to_current_process(monkeypatch):
     resource = pytest.importorskip("resource")
     original = 8 * 1024 * 1024
-    target = 128 * 1024 * 1024
+    target = 512 * 1024 * 1024
     limits = iter([(original, original), (target, target)])
     monkeypatch.setattr(resource, "getrlimit", lambda which: next(limits))
     calls = []
@@ -155,11 +155,11 @@ def test_memlock_declined(monkeypatch):
         hardware._request_memlock()
 
 
-@pytest.mark.parametrize("hard", [134217728, 268435456, -1])
+@pytest.mark.parametrize("hard", [536870912, 1073741824, -1])
 def test_soft_limit_only(monkeypatch, hard):
     resource = pytest.importorskip("resource")
     monkeypatch.setattr(resource, "getrlimit", lambda which: (8388608, hard))
     changes = []
     monkeypatch.setattr(resource, "setrlimit", lambda which, pair: changes.append(pair))
     hardware._request_memlock()
-    assert changes == [(134217728, hard)]
+    assert changes == [(536870912, hard)]

@@ -10,7 +10,7 @@ from pathlib import Path
 PROVIDER = "VitisAIExecutionProvider"
 CONFIG = Path(__file__).with_name("vitisai_config.json")
 SYSFS = Path("/sys/class/accel")
-XRT_MEMLOCK = 128 * 1024 * 1024
+XRT_MEMLOCK = 512 * 1024 * 1024
 
 
 class AccelerationError(RuntimeError):
@@ -100,7 +100,7 @@ def _request_memlock() -> None:
     except (OSError, subprocess.SubprocessError) as exc:
         detail = getattr(exc, "stderr", None) or str(exc)
         raise AccelerationError(
-            "Could not authorize a temporary 128 MiB XRT limit. "
+            "Could not authorize a temporary 512 MiB XRT limit. "
             f"Check the desktop authentication agent. {detail.strip()}"
         ) from exc
     if resource.getrlimit(resource.RLIMIT_MEMLOCK)[0] != XRT_MEMLOCK:

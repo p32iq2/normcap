@@ -253,7 +253,11 @@ NORMCAP_XRT_MEMLOCK=1 python -m normcap.detection.ocr.nemotron.prepare build --j
 NORMCAP_XRT_MEMLOCK=1 "$launcher" -m normcap --ocr-engine nemotron --execution-mode npu --cpu-fallback false
 ```
 
-With this option the dedicated NPU process requests a 128 MiB allowance.
+With this option the dedicated NPU process requests a 512 MiB allowance.
+The detector's first real load needed a 272 MiB spill buffer and exceeded the
+128 MiB probe allowance. Its compiler output survived that error, allowing
+a retry through AMD's cache. The 512 MiB allowance applies only to this
+process and its children. It does not reserve that much memory in advance.
 If its hard limit is lower, the desktop may ask you to authorize
 `/usr/bin/prlimit` via polkit. Only the resource limit utility runs with
 administrator privileges. The worker, compiler and GUI run as your normal

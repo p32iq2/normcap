@@ -115,7 +115,10 @@ def _cached_network(source: Path, cache: Path) -> Path:
         pass  # Incomplete work is reusable only through AMD's compiler cache.
     os.chdir(work)
     os.environ["XLNX_ONNX_EP_REPORT_FILE"] = deployment.REPORT
-    with (work / "compile.log").open("w") as log:
+    log_path = work / "compile.log"
+    if log_path.exists():
+        log_path.replace(work / "previous-compile.log")
+    with log_path.open("w") as log:
         os.dup2(log.fileno(), 1)
         os.dup2(log.fileno(), 2)
         compile_network(source, stage, work / "compiler")
