@@ -56,6 +56,7 @@ def test_no_accelerator(tmp_path, monkeypatch):
     ("limit", "expected"), [(8388608, "hard memlock"), (134217728, "soft memlock")]
 )
 def test_xrt_memory_limit(monkeypatch, limit, expected):
+    monkeypatch.delenv("NORMCAP_XRT_MEMLOCK", raising=False)
     resource = pytest.importorskip("resource")
     monkeypatch.setattr(hardware, "device_info", lambda: ("0000:c6:00.1", "XDNA 2"))
     monkeypatch.setattr(resource, "getrlimit", lambda which: (8388608, limit))
