@@ -22,8 +22,13 @@ No change to the power mode was needed.
 
 The installed Python 3.12 wheel correctly surfaced this XRT failure in strict
 mode. Enabling fallback recognized the generated sample on CPU and released
-the worker. Nemotron compilation, NPU execution, context reuse and OCR
-speedup remain unverified.
+the worker. The recognizer subsequently compiled and ran on the NPU with
+AMD Ryzen AI 1.9.0 / ONNX Runtime 1.30.0. Its report assigned 132 nodes to
+VAIML and zero to CPU, and ORT recorded a completed Vitis AI kernel event.
+Using real CPU detector features, both CPU and BF16 NPU recognized
+“NormCap” and “2026” exactly. Context loading took 157 ms in that check.
+The parent process still had an 8 MiB limit after the NPU test exited.
+Full detector execution, end-to-end NPU OCR and speedup remain unverified.
 
 ## Install from this checkout
 
