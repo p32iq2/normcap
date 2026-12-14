@@ -101,6 +101,7 @@ def test_network_cache_reuses_only_intact_completed_context(
     calls = []
 
     def compile_network(source, stage, cache):
+        assert not (stage / source.name).exists()
         calls.append(cache)
         (stage / source.name).write_bytes(b"embedded context")
         report = stage / source.stem / deployment.REPORT

@@ -113,6 +113,8 @@ def _cached_network(source: Path, cache: Path) -> Path:
             return stage
     except (OSError, ValueError, TypeError):
         pass  # Incomplete work is reusable only through AMD's compiler cache.
+    # ORT refuses to regenerate a leftover context, even after failed loading.
+    output.unlink(missing_ok=True)
     os.chdir(work)
     os.environ["XLNX_ONNX_EP_REPORT_FILE"] = deployment.REPORT
     log_path = work / "compile.log"
