@@ -105,8 +105,13 @@ def rgb(image: QtGui.QImage) -> np.ndarray:
     return rows[:, : image.width() * 3].reshape(image.height(), image.width(), 3).copy()
 
 
-def run(engine: str) -> dict:
-    samples = list(cases())
+def run(engine: str, *, validation: bool = False) -> dict:
+    if validation:
+        from tests.validation_ocr import cases as validation_cases
+
+        samples = list(validation_cases())
+    else:
+        samples = list(cases())
     start = time.perf_counter()
     if engine == "tesseract":
         from normcap.detection.ocr.recognize import get_text_from_image
@@ -153,6 +158,7 @@ def run(engine: str) -> dict:
     child = resource.getrusage(resource.RUSAGE_CHILDREN)
     report = {
         "engine": engine,
+        "suite": "validation" if validation else "development",
         "init_s": round(loaded - start, 3),
         "first_including_init_s": round(first - start, 3),
         "warm_median_s": median(row["s"] for row in results.values()),
@@ -175,12 +181,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", choices=("cpu", "npu", "tesseract"))
     parser.add_argument("--compare-cpu", type=Path)
+    parser.add_argument(
+        "--validation",
+        action="store_true",
+        help="Use the additional fixed text/font cases",
+    )
     args = parser.parse_args()
-    output = run(args.engine)
+    output = run(args.engine, validation=args.validation)
     if args.compare_cpu:
         reference = json.loads(args.compare_cpu.read_text())
         if reference["engine"] != "cpu":
             parser.error("Expected a CPU baseline.")
+        if reference.get("suite", "development") != output["suite"]:
+            parser.error("The CPU baseline uses a different image suite.")
         for name, sample in output["samples"].items():
             sample["edits_vs_cpu"] = distance(
                 reference["samples"][name]["read"], sample["read"]

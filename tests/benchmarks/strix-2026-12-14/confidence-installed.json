@@ -1,0 +1,188 @@
+{
+  "development": {
+    "terminal": {
+      "reference": "$ git status\nOn branch main\nnothing to commit, working tree clean",
+      "read": "$ git status\nOn branch main\nnothing to commit, working tree clean",
+      "errors": 0,
+      "chars": 65,
+      "s": 0.62
+    },
+    "code": {
+      "reference": "def greet(name):\n    return name.upper()",
+      "read": "def greet(name):\n    return name.upper()",
+      "errors": 0,
+      "chars": 40,
+      "s": 0.553
+    },
+    "website": {
+      "reference": "Search results\nPrivacy and security\nRead the documentation.",
+      "read": "Search results\nPrivacy and security\nRead the documentation.",
+      "errors": 0,
+      "chars": 59,
+      "s": 0.576
+    },
+    "document": {
+      "reference": "The quick brown fox jumps over the lazy dog.",
+      "read": "The quick brown fox jumps over the lazy dog.",
+      "errors": 0,
+      "chars": 44,
+      "s": 0.592
+    },
+    "small": {
+      "reference": "Small print: 12345",
+      "read": "Small print 12345",
+      "errors": 1,
+      "chars": 18,
+      "s": 0.576
+    },
+    "scale-200": {
+      "reference": "Small print: 12345",
+      "read": "Small print: 12345",
+      "errors": 0,
+      "chars": 18,
+      "s": 0.556
+    },
+    "wide": {
+      "reference": "This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop.",
+      "read": "This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop.",
+      "errors": 0,
+      "chars": 255,
+      "s": 3.159
+    },
+    "identifier": {
+      "reference": "abcdefghijklmnopqrstuvwxyz0123456789",
+      "read": "abcdefghijklmnopqrstuv  00123456789",
+      "errors": 4,
+      "chars": 36,
+      "s": 1.145
+    },
+    "accents": {
+      "reference": "Café déjà vu!",
+      "read": "Café déjà vu!",
+      "errors": 0,
+      "chars": 13,
+      "s": 0.58
+    },
+    "00_parse_urls": {
+      "reference": "https://github.com/dynobo/normcap\nwikipedia.de\nwww.python.com\nhttps://en.wikipedia.org/wiki/Tesseract\npypi.org/project/lmdiag/",
+      "read": "/ttps://github.com/dynobo/normcap\nwikipedia.de\nwww.pyython.com\nhhtpps:://en.wikipedia.org/wiki/Tesseract\n  org/project/lmdiag/",
+      "errors": 10,
+      "chars": 126,
+      "s": 1.185
+    },
+    "01_parse_colored_url": {
+      "reference": "https://regex101.com",
+      "read": "https://regex100.cm",
+      "errors": 2,
+      "chars": 20,
+      "s": 0.576
+    },
+    "02_detect_window_title": {
+      "reference": "*Untitled Document 1",
+      "read": "*Untitled Document 1",
+      "errors": 0,
+      "chars": 20,
+      "s": 0.589
+    },
+    "06_detect_special_characters": {
+      "reference": "‘One small step for Man’\n“Live long and prosper!”\n«Open the shuttlebay doors»\n\"May the Schwartz™ be with you!\"",
+      "read": "'One small step for Man'\n\"Live long and prosper!\"\n<<Open the shuttlebay doors,\n\"May the Schwartz be with you!\"\"",
+      "errors": 9,
+      "chars": 110,
+      "s": 0.685
+    },
+    "07_parse_paragraphs_of_text": {
+      "reference": "You rent a hotel room. You put a book in the top drawer of the bedside table and go to sleep. You\ncheck out the next morning, but \"forget\" to give back your key. You steal the key!\n\nA week later, you return to the hotel, do not check in, sneak into your old room with your stolen key,\nand look in the drawer. Your book is still there. Astonishing!\n\nHow can that be? Aren't the contents of a hotel room drawer inaccessible if you haven't rented\nthe room?",
+      "read": "You rent a hotel room. You put a book in the top drawer of the bedside table and go to sleep. You\ncheck out the next morning, but \"forget\" to give back your key. You steal the key!\nA week later, you return to the hotel, do not check in, sneak into your old room with your stolen key,\nand look in the drawer. Your book is still there. Astonishing!\nHow can that be? Aren't the contents of a hotel room drawer inaccessible if you haven't rented\nthe room?",
+      "errors": 2,
+      "chars": 453,
+      "s": 1.771
+    }
+  },
+  "validation": {
+    "url-mono-small": {
+      "reference": "https://example.org/releases/v2.4.1?lang=en&mode=local",
+      "read": "https://exampleorg/releases/v2.4.1?lang=en&mode=local",
+      "errors": 1,
+      "chars": 54,
+      "s": 1.149
+    },
+    "url-mono-dark": {
+      "reference": "https://example.org/releases/v2.4.1?lang=en&mode=local",
+      "read": "https://example.org/ releases/v2.4.17lang=en&mode=local",
+      "errors": 2,
+      "chars": 54,
+      "s": 1.142
+    },
+    "url-sans": {
+      "reference": "https://example.org/releases/v2.4.1?lang=en&mode=local",
+      "read": "https://example.org/releases/v2.4.1?lang=enomode=local",
+      "errors": 1,
+      "chars": 54,
+      "s": 1.099
+    },
+    "identifier-mono-small": {
+      "reference": "loadConfigurationFromEnvironment_2026",
+      "read": "loadConfigurationFromEnvironment 2026",
+      "errors": 1,
+      "chars": 37,
+      "s": 1.121
+    },
+    "identifier-mono-dark": {
+      "reference": "loadConfigurationFromEnvironment_2026",
+      "read": "loadCogurationFromEnviromment_2026",
+      "errors": 4,
+      "chars": 37,
+      "s": 1.091
+    },
+    "identifier-sans": {
+      "reference": "loadConfigurationFromEnvironment_2026",
+      "read": "loadConfiguratioromEnvironment 2026",
+      "errors": 3,
+      "chars": 37,
+      "s": 1.119
+    },
+    "code-mono-small": {
+      "reference": "if value != None:\n    print(value[0], 'done')",
+      "read": "if value != None\n      (value 0], 'done'))",
+      "errors": 8,
+      "chars": 45,
+      "s": 0.599
+    },
+    "code-mono-dark": {
+      "reference": "if value != None:\n    print(value[0], 'done')",
+      "read": "if value != None\n    print(value[0],  'done')",
+      "errors": 2,
+      "chars": 45,
+      "s": 0.576
+    },
+    "code-sans": {
+      "reference": "if value != None:\n    print(value[0], 'done')",
+      "read": "if value != None:\n   print(value(0], 'done')",
+      "errors": 2,
+      "chars": 45,
+      "s": 0.574
+    },
+    "punctuation-mono-small": {
+      "reference": "Items: [0, 1, 2]; enabled=True",
+      "read": "Items: [0, 1, 2] erabled=True",
+      "errors": 2,
+      "chars": 30,
+      "s": 0.573
+    },
+    "punctuation-mono-dark": {
+      "reference": "Items: [0, 1, 2]; enabled=True",
+      "read": "Items: [0, 1, 2]; enabled=True",
+      "errors": 0,
+      "chars": 30,
+      "s": 0.587
+    },
+    "punctuation-sans": {
+      "reference": "Items: [0, 1, 2]; enabled=True",
+      "read": "Items: [0, 1, 2]; enabled=",
+      "errors": 4,
+      "chars": 30,
+      "s": 0.572
+    }
+  }
+}

@@ -9,3 +9,16 @@ startup, screen selection, authorization and clipboard transfer. The measured
 worker lifecycle timings include authorization and process startup. The NPU
 made more recognition errors than CPU on these cases. These are development
 measurements from one host, and the samples were used during implementation.
+
+The original `cpu.json`, `npu.json` and `tesseract.json` retain the initial
+measurements. `confidence-comparison.json` contains the paired box-ranking
+experiment on those images and twelve new examples. `confidence-installed.json`
+verifies the selected NPU correction using the installed package. The selected
+change preserves CPU ranking. `accuracy-components.json` records the separate
+detector/recognizer comparison used to locate the error increase.
+
+The extra images can be regenerated with `tests.validation_ocr.cases`. Run
+`python -m tests.benchmark_ocr npu --validation` to benchmark them. The
+confidence correction changed the original NPU CER from 3.05% to 2.19%, with
+some individual regressions. It did not change model weights or compile new
+NPU graphs.

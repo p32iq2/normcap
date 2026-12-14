@@ -33,7 +33,7 @@
     "Debian host outside AMD documented Ubuntu configuration",
     "Reduced runtime uses native deployment libraries instead of installing the declared voe Python dependency"
   ],
-  "focused_tests_passed": 39,
+  "focused_tests_passed": 40,
   "strict_npu_missing_deployment_error_verified": true,
   "cpu_fallback_after_missing_deployment_verified": true,
   "cpu_fallback_memlock_bytes": [
@@ -47,5 +47,24 @@
   "retained_worker_capture_seconds": [
     5.145,
     0.537
-  ]
+  ],
+  "confidence_correction": {
+    "commit": "e9c6263",
+    "development": {
+      "characters": 1277,
+      "before_errors": 39,
+      "after_errors": 28,
+      "cpu_errors": 24
+    },
+    "validation": {
+      "characters": 498,
+      "before_errors": 38,
+      "after_errors": 30,
+      "cpu_errors": 30
+    },
+    "both_networks_still_on_npu": true,
+    "cpu_ranking_preserved": true,
+    "individual_regressions_remain": true,
+    "cpu_original_outputs_reproduced": true
+  }
 }

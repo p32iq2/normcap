@@ -1,0 +1,134 @@
+{
+  "code": {
+    "cpu-cpu": {
+      "read": "def greet(name):\n    return name.upper(()",
+      "errors": 1,
+      "s": 2.006
+    },
+    "cpu-npu": {
+      "read": "def greet(name):\n    return name.upper()",
+      "errors": 0,
+      "s": 2.057
+    },
+    "npu-cpu": {
+      "read": "def greet(name):\n    return name.upper()",
+      "errors": 0,
+      "s": 0.594
+    },
+    "npu-npu": {
+      "read": "def greet(name):\n    return name.upper()",
+      "errors": 0,
+      "s": 0.565
+    }
+  },
+  "small": {
+    "cpu-cpu": {
+      "read": "Small print 12345",
+      "errors": 1,
+      "s": 2.04
+    },
+    "cpu-npu": {
+      "read": "Small print 12345",
+      "errors": 1,
+      "s": 2.057
+    },
+    "npu-cpu": {
+      "read": "Small print 12345",
+      "errors": 1,
+      "s": 0.561
+    },
+    "npu-npu": {
+      "read": "Small print 12345",
+      "errors": 1,
+      "s": 0.559
+    }
+  },
+  "identifier": {
+    "cpu-cpu": {
+      "read": "abcdefghijklmnopqrstuvwxyz0123456789",
+      "errors": 0,
+      "s": 4.041
+    },
+    "cpu-npu": {
+      "read": "abcdefghijklmnopqrstuvwxyz0123456789",
+      "errors": 0,
+      "s": 4.17
+    },
+    "npu-cpu": {
+      "read": "abcdefghijklmnopqrstuv 0x23016789",
+      "errors": 7,
+      "s": 1.13
+    },
+    "npu-npu": {
+      "read": "abcdefghijklmnopqrstuv 0x23016789",
+      "errors": 7,
+      "s": 1.141
+    }
+  },
+  "00_parse_urls": {
+    "cpu-cpu": {
+      "read": "https:://github.com/dynobo/normcap\nwikipedia.de\nwww.pyyton.com\nhhtpps://en. wikipedia.org/wiki/Tesseract\npypi.org/proj/ltiag/",
+      "errors": 11,
+      "s": 4.156
+    },
+    "cpu-npu": {
+      "read": "https:://github.com/dynobo/normcap\nwikipedia.de\nwww.pyyton.com\nhhtpps://en. wikipedia.org/wiki/Tesseract\npypi.org/proj/ltiag/",
+      "errors": 11,
+      "s": 3.996
+    },
+    "npu-cpu": {
+      "read": "https:///ithum/dnorbo/\nwikipedia.de\nwww.pyyhon.com\nhhtpps:://en.wikipedia.org/wiki/Tesseract\npypi.org/project/lmdiag/",
+      "errors": 18,
+      "s": 1.129
+    },
+    "npu-npu": {
+      "read": "https:://ithum/dnorbo/\nwikipedia.de\nwww.python.com\nhhtpps:://en.wikipedia.org/wiki/Tesseract\npypi.org/project/lmdiag/",
+      "errors": 18,
+      "s": 1.158
+    }
+  },
+  "01_parse_colored_url": {
+    "cpu-cpu": {
+      "read": "https://regex101.com",
+      "errors": 0,
+      "s": 1.949
+    },
+    "cpu-npu": {
+      "read": "https://regex101.com",
+      "errors": 0,
+      "s": 1.889
+    },
+    "npu-cpu": {
+      "read": "https://regex101.co",
+      "errors": 1,
+      "s": 0.559
+    },
+    "npu-npu": {
+      "read": "https://regex100.cm",
+      "errors": 2,
+      "s": 0.558
+    }
+  },
+  "06_detect_special_characters": {
+    "cpu-cpu": {
+      "read": "'One small step for Man'\n\"Live long and prosper!\"\n<<Open the shuttlebay doors>\n\"May the Schwartz be with you!\"\"",
+      "errors": 9,
+      "s": 2.0
+    },
+    "cpu-npu": {
+      "read": "'One small step for Man'\n\"Live long and prosper!\"\n<<Open the shuttlebay doors>\n\"May the Schwartz be with you!\"\"",
+      "errors": 9,
+      "s": 2.008
+    },
+    "npu-cpu": {
+      "read": "'One small step for Man'\n\"Live long and prosper!\"\n<<Open the shuttlebay doors,\n\"May the Schwartz be with you!\"\"",
+      "errors": 9,
+      "s": 0.634
+    },
+    "npu-npu": {
+      "read": "'One small step for Man'\n\"Live long and prosper!\"\n<<Open the shuttlebay doors,\n\"May the Schwartz be with you!\"\"",
+      "errors": 9,
+      "s": 0.663
+    }
+  }
+}

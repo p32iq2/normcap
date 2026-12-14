@@ -25,8 +25,9 @@ was terminated to verify cleanup. Its second capture took 537 ms.
 
 The user also ran AMD's GEMM, latency and throughput diagnostics successfully
 in Default power mode. Those hardware diagnostics are separate from the OCR
-measurements below. BF16 NPU recognition made more errors than FP32 CPU on
-the development samples, particularly in URLs and an unbroken identifier.
+measurements below. The initial BF16 run made more errors than FP32 CPU. Correcting NPU box
+ranking subsequently reduced errors from 39 to 28 on the same 1,277
+characters, or 3.05% to 2.19%. CPU behavior was preserved at 24 errors (1.88%).
 Tesseract remains the application's default engine.
 
 The missing-deployment test reported an actionable error in strict mode.
@@ -385,7 +386,7 @@ prove cache reuse. No automatic CPU fallback is used by the NPU benchmark.
 
 ### Development measurements
 
-The matched run used 14 local examples with 1,277 reference characters,
+The initial matched run, before the box-ranking correction, used 14 local examples with 1,277 reference characters,
 including nine rendered selections and five upstream screenshots. Nemotron
 used AMD ONNX Runtime 1.30.0, Python 3.12.16 and six CPU intra-op threads.
 Tesseract 5.5.0 used upstream preprocessing and raw English recognition.
@@ -413,6 +414,38 @@ The actual on-demand worker tests took 5.25–6.21 seconds, including startup,
 per-process authorization and release. A retained worker's second capture
 completed in 537 ms. These samples informed development and are not a
 held-out accuracy estimate.
+
+#### Confidence ranking correction
+
+The isolated component comparison associated most extra NPU errors with
+detector output. The original implementation used centerness-adjusted scores
+both to filter peaks and to rank overlapping boxes. NVIDIA's
+[pinned reference pipeline](https://huggingface.co/nvidia/nemotron-ocr-v2/blob/0e83e83f17943524b90afa6c0fd82ac2bc1a40ca/nemotron-ocr/src/nemotron_ocr/inference/pipeline_v2.py)
+uses centerness for prefiltering and detection probability for box ranking.
+The NPU path now follows that confidence ranking. The FP32 path retains its
+established ordering because changing it worsened the additional validation
+examples. Both neural networks continue to run on the NPU in strict NPU mode.
+
+| Examples | Characters | CPU errors | NPU before | NPU after |
+| --- | ---: | ---: | ---: | ---: |
+| Original 14 images | 1,277 | 24 (1.88%) | 39 (3.05%) | 28 (2.19%) |
+| Additional 12 images | 498 | 30 (6.02%) | 38 (7.63%) | 30 (6.02%) |
+
+The additional cases were defined before evaluating the correction. They
+cover different fonts, small print, a dark theme, URLs, identifiers, code
+and punctuation. Some individual cases worsened, including a dark identifier
+and one punctuation sample. The totals do not guarantee improvements on every
+selection or establish general production accuracy.
+
+The installed application reproduced these totals with actual NPU inference.
+A fresh CPU run reproduced every original recognized string at 1.88% CER.
+All 40 focused tests passed, including real CPU and NPU inference.
+The [comparison](tests/benchmarks/strix-2026-12-14/confidence-comparison.json)
+and [installed-pipeline results](tests/benchmarks/strix-2026-12-14/confidence-installed.json)
+include each reference and output. Repeat the additional suite with
+`python -m tests.benchmark_ocr cpu --validation` and
+`python -m tests.benchmark_ocr npu --validation`. Use the same font files
+and the prepared AMD environment described above.
 
 Run the optional real-model tests after installation with
 `NORMCAP_TEST_MODELS=1 python -m pytest -o addopts= tests/tests_detection/test_neural* tests/tests_gui/test_neural.py tests/integration/test_neural.py`.
