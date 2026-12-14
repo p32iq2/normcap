@@ -61,3 +61,21 @@ def test_fcos_and_rectification():
     assert result.shape == (1, 128, 8, 32)
     assert result[0, 0, 3, 4] == 1
     assert result[0, 0, 3, 15] == 0
+
+
+def test_overlapping_boxes_rank_by_detection_confidence():
+    pytest.importorskip("onnxruntime")
+    from normcap.detection.ocr.nemotron.pipeline import regions
+
+    confidence = np.full((4, 6), -10, dtype=np.float32)
+    confidence[1, 1] = 4
+    confidence[1, 4] = 2
+    boxes = np.full((4, 6, 5), [8, 20, 8, 20, 0], dtype=np.float32)
+    boxes[1, 1] = [6, 28, 10, 12, 0]
+    # The second overlapping box is more centered but has lower probability.
+    # Centering filters peaks. It must not reverse confidence ranking in NMS.
+    [(score, quad)] = regions(confidence, boxes, confidence_ranking=True)
+    [(cpu_score, _)] = regions(confidence, boxes)
+    assert cpu_score == pytest.approx(1 / (1 + np.exp(-2)))
+    assert score == pytest.approx(1 / (1 + np.exp(-4)))
+    np.testing.assert_allclose(quad, [[-6, 0], [34, 0], [34, 16], [-6, 16]])

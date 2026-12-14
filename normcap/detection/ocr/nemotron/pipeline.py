@@ -20,14 +20,16 @@ EDGE_MARGIN = 5
 
 
 def regions(
-    confidence: np.ndarray, boxes: np.ndarray
+    confidence: np.ndarray, boxes: np.ndarray, *, confidence_ranking: bool = False
 ) -> Iterator[tuple[float, np.ndarray]]:
     """Select FCOS peaks, then undo stride and rotated edge distances."""
     top, right, bottom, left, _ = boxes.transpose(2, 0, 1)
     horizontal = np.minimum(left, right) / np.maximum(1, np.maximum(left, right))
     vertical = np.minimum(top, bottom) / np.maximum(1, np.maximum(top, bottom))
     center = np.sqrt(np.maximum(0, horizontal * vertical))
-    scores = center / (1 + np.exp(-confidence.clip(-50, 50)))
+    normalizer = 1 + np.exp(-confidence.clip(-50, 50))
+    probabilities = 1 / normalizer
+    scores = center * probabilities if confidence_ranking else center / normalizer
     peaks = (scores > PEAK_THRESHOLD) & (
         scores == cv2.dilate(scores, np.ones((3, 3), np.uint8))
     )
@@ -42,7 +44,11 @@ def regions(
         )
         quads.append(quad)
         bounds.append(cv2.boundingRect(quad))
-        weights.append(float(scores[y, x]))
+        # BF16 peaks need confidence ranking as in NVIDIA's reference. Keep
+        # the established FP32 ranking, which passed separate validation.
+        weights.append(
+            float(probabilities[y, x] if confidence_ranking else scores[y, x])
+        )
     for idx in cv2.dnn.NMSBoxes(bounds, weights, 0.0, 0.5):
         yield weights[idx], quads[idx]
 
@@ -115,6 +121,7 @@ def separate(
 
 class Pipeline:
     def __init__(self, *, npu: bool = False, staging: Path | None = None) -> None:
+        self._confidence_ranking = npu
         if npu:
             cache = hardware.cache_root(hardware.probe(), hardware.runtime_id())
             root = staging or deployment.resolve(cache)
@@ -158,11 +165,19 @@ class Pipeline:
 
     def _words(self, tile: Tile, data: np.ndarray) -> Iterator[Word]:
         confidence, boxes, output = self.detector.run(data)
-        candidates = list(regions(confidence[0], boxes[0]))
+        candidates = list(
+            regions(
+                confidence[0], boxes[0], confidence_ranking=self._confidence_ranking
+            )
+        )
         split, gutters = separate(data, [quad for _, quad in candidates])
         if gutters:
             confidence, boxes, output = self.detector.run(split)
-            candidates = list(regions(confidence[0], boxes[0]))
+            candidates = list(
+                regions(
+                    confidence[0], boxes[0], confidence_ranking=self._confidence_ranking
+                )
+            )
         features = np.ascontiguousarray(output[0].transpose(1, 2, 0))
         for score, quad in candidates:
             original = quad.copy()
