@@ -107,7 +107,7 @@ python -m pip install dist/normcap-0.6.0-py3-none-any.whl
 python -c 'import cv2' || python -m pip install 'opencv-python-headless>=4.13,<5'
 python -c 'import onnx, onnxruntime as o; print(o.__version__, o.get_available_providers())'
 python -m normcap.detection.ocr.nemotron.hardware
-python -m normcap.detection.ocr.nemotron.prepare build
+python -m normcap.detection.ocr.nemotron.prepare build --jobs 2
 python -m normcap.detection.ocr.nemotron.prepare verify
 deactivate
 ```
@@ -119,6 +119,14 @@ of a generated text sample. It compiles both networks, checks for embedded
 EP contexts, clears scratch files and requires the same result from NPU OCR
 with per-network evidence. Only then does it switch the active model pair.
 A failed rebuild preserves the previous pair.
+
+The optional `--jobs 2` compiles the detector and recognizer in two separate
+processes, each with its own working directory and log. AMD's compiler controls
+parallelism within each network. Compilation logs and unfinished work remain
+under the hardware-specific `vitisai/<target>/build/<network>/` cache across
+retries. A completed context is reused only when its recorded hashes match.
+The final pair still has to pass OCR and hardware execution checks before
+activation. Compiling two networks can increase CPU and memory use.
 
 #### Debian 13 installation notes
 
@@ -152,6 +160,10 @@ python -c 'import onnxruntime as o; print(o.get_available_providers())'
 ```
 
 Both Python environments imported successfully with a non-executable stack.
+The native `libflexmlrt.so` also needs `libpython3.12.so.1.0` during session
+creation. The launcher includes the base interpreter's `lib` directory in its
+library search path. This was checked by loading the native libraries before
+starting compilation.
 The build environment also needs `onnx==1.22.0` for context inspection.
 Use the same runtime libraries in both environments. Never disable stack
 protection system-wide.
@@ -232,7 +244,7 @@ from the build environment. For the second command use the runtime launcher
 defined above. The same prefix works with `prepare verify`.
 
 ```sh
-NORMCAP_XRT_MEMLOCK=1 python -m normcap.detection.ocr.nemotron.prepare build
+NORMCAP_XRT_MEMLOCK=1 python -m normcap.detection.ocr.nemotron.prepare build --jobs 2
 NORMCAP_XRT_MEMLOCK=1 "$launcher" -m normcap --ocr-engine nemotron --execution-mode npu --cpu-fallback false
 ```
 

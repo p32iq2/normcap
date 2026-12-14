@@ -1,9 +1,13 @@
 """Validate CPU OCR, compile AMD contexts, or test the deployed NPU pair."""
 
 import argparse
+import hashlib
+import json
+import multiprocessing
 import os
 import shutil
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -60,6 +64,8 @@ def check_context(path: Path) -> None:
 def compile_network(source: Path, stage: Path, cache: Path) -> None:
     output = stage / source.name
     options = ort.SessionOptions()
+    options.intra_op_num_threads = 6
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     options.add_session_config_entry("ep.context_enable", "1")
     options.add_session_config_entry("ep.context_file_path", str(output))
     options.add_session_config_entry("ep.context_embed_mode", "1")
@@ -80,11 +86,70 @@ def compile_network(source: Path, stage: Path, cache: Path) -> None:
     del session
     check_context(output)
     report = stage / source.stem / deployment.REPORT
-    report.parent.mkdir()
+    report.parent.mkdir(exist_ok=True, parents=True)
     shutil.copyfile(cache / source.stem / deployment.REPORT, report)
 
 
-def build() -> None:
+def _cached_network(source: Path, cache: Path) -> Path:
+    """Keep independent compiler work and logs for each network across retries."""
+    work = cache / source.stem
+    work.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stage = work / "context"
+    stage.mkdir(exist_ok=True)
+    output = stage / source.name
+    report = stage / source.stem / deployment.REPORT
+    stamp = stage / "sha256.json"
+    try:
+        checksums = json.loads(stamp.read_text())
+        if all(
+            models.matches(stage / name, sha) for name, sha in checksums.items()
+        ) and set(checksums) == {source.name, str(report.relative_to(stage))}:
+            check_context(output)
+            return stage
+    except (OSError, ValueError, TypeError):
+        pass  # Incomplete work is reusable only through AMD's compiler cache.
+    os.chdir(work)
+    os.environ["XLNX_ONNX_EP_REPORT_FILE"] = deployment.REPORT
+    with (work / "compile.log").open("w") as log:
+        os.dup2(log.fileno(), 1)
+        os.dup2(log.fileno(), 2)
+        compile_network(source, stage, work / "compiler")
+    paths = [output, report]
+    checksums = {}
+    for path in paths:
+        with path.open("rb") as stream:
+            checksums[str(path.relative_to(stage))] = hashlib.file_digest(
+                stream, "sha256"
+            ).hexdigest()
+    stamp.write_text(json.dumps(checksums))
+    return stage
+
+
+def compile_pair(source: Path, stage: Path, cache: Path, jobs: int) -> None:
+    # Spawned processes isolate AMD's native compiler state and working files.
+    # Both inherit the already-authorized limit and run as the desktop account.
+    with ProcessPoolExecutor(
+        max_workers=jobs, mp_context=multiprocessing.get_context("spawn")
+    ) as pool:
+        futures = {
+            name: pool.submit(
+                _cached_network, source / (name + ".onnx"), cache / "build"
+            )
+            for name in deployment.NETWORKS
+        }
+        for name, future in futures.items():
+            try:
+                compiled = future.result()
+            except Exception as exc:
+                raise AccelerationError(
+                    f"Compilation failed for {name}. "
+                    f"Inspect {cache / 'build' / name / 'compile.log'}. {exc}"
+                ) from exc
+            shutil.copyfile(compiled / (name + ".onnx"), stage / (name + ".onnx"))
+            shutil.copytree(compiled / name, stage / name)
+
+
+def build(*, jobs: int = 1) -> None:
     smoke(npu=False)
     cache = hardware.cache_root(hardware.probe(), hardware.runtime_id())
     root = deployment.location(cache)
@@ -95,20 +160,7 @@ def build() -> None:
         stage = Path(temp) / "models"
         stage.mkdir()
         shutil.copyfile(source / "charset.txt", stage / "charset.txt")
-        # An old report must never qualify a new build. Remove all compiler
-        # scratch files before testing that the resulting pair can run alone.
-        key = "XLNX_ONNX_EP_REPORT_FILE"
-        previous = os.environ.get(key)
-        try:
-            os.environ[key] = deployment.REPORT
-            with tempfile.TemporaryDirectory(dir=cache) as scratch:
-                for name in deployment.NETWORKS:
-                    compile_network(source / (name + ".onnx"), stage, Path(scratch))
-        finally:
-            if previous is None:
-                del os.environ[key]
-            else:
-                os.environ[key] = previous
+        compile_pair(source, stage, cache, jobs)
         smoke(npu=True, staging=stage)
         deployment.publish(stage, cache)
     print("Installed", deployment.resolve(cache))  # noqa: T201
@@ -117,10 +169,18 @@ def build() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("cpu", "build", "verify"))
-    action = parser.parse_args().action
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        choices=(1, 2),
+        default=1,
+        help="Compile the two networks in separate CPU processes",
+    )
+    args = parser.parse_args()
+    action = args.action
     try:
         if action == "build":
-            build()
+            build(jobs=args.jobs)
         else:
             smoke(npu=action == "verify")
     except (ImportError, OSError, RuntimeError, ValueError) as exc:

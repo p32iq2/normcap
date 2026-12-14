@@ -57,23 +57,23 @@ def test_failed_smoke_cannot_publish(prepare, tmp_path, monkeypatch):
     (tmp_path / "charset.txt").write_bytes(b"test")
     steps = []
 
-    def compile_network(source, stage, cache):
-        assert os.environ["XLNX_ONNX_EP_REPORT_FILE"] == deployment.REPORT
+    def compile_pair(source, stage, cache, jobs):
         assert cache.is_dir()
-        steps.append((source.stem, cache))
+        assert jobs == 2
+        steps.extend((name, cache) for name in deployment.NETWORKS)
 
     def smoke(*, npu, staging=None):
         if not npu:
             steps.append(("cpu", None))
             return
-        assert not steps[-1][1].exists()
+        assert steps[-1][1].exists()
         assert staging.is_dir()
         raise hardware.AccelerationError("unverified")
 
     monkeypatch.setattr(prepare, "smoke", smoke)
-    monkeypatch.setattr(prepare, "compile_network", compile_network)
+    monkeypatch.setattr(prepare, "compile_pair", compile_pair)
     with pytest.raises(hardware.AccelerationError, match="unverified"):
-        prepare.build()
+        prepare.build(jobs=2)
     assert not list(tmp_path.rglob("current"))
     assert os.environ["XLNX_ONNX_EP_REPORT_FILE"] == "previous"
     assert [step[0] for step in steps] == ["cpu", *deployment.NETWORKS]
@@ -88,3 +88,54 @@ def test_cpu_baseline(prepare):
 def test_deployed_pair_without_sources(prepare, monkeypatch):
     monkeypatch.setattr(models, "verify", lambda: pytest.fail("Used raw weights"))
     prepare.smoke(npu=True)
+
+
+def test_network_cache_reuses_only_intact_completed_context(
+    prepare, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prepare.os, "dup2", lambda *args: None)
+    monkeypatch.setattr(prepare, "check_context", lambda path: None)
+    source = tmp_path / "network.onnx"
+    cache = tmp_path / "cache"
+    calls = []
+
+    def compile_network(source, stage, cache):
+        calls.append(cache)
+        (stage / source.name).write_bytes(b"embedded context")
+        report = stage / source.stem / deployment.REPORT
+        report.parent.mkdir(exist_ok=True)
+        report.write_bytes(b"assignment")
+
+    monkeypatch.setattr(prepare, "compile_network", compile_network)
+    stage = prepare._cached_network(source, cache)
+    assert len(calls) == 1
+    assert prepare._cached_network(source, cache) == stage
+    assert len(calls) == 1
+    (stage / source.name).write_bytes(b"damaged")
+    prepare._cached_network(source, cache)
+    assert len(calls) == 2
+    (stage / "sha256.json").unlink()
+    prepare._cached_network(source, cache)
+    assert len(calls) == 3
+
+
+def test_failed_compilation_keeps_work_without_validating_context(
+    prepare, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prepare.os, "dup2", lambda *args: None)
+    source = tmp_path / "network.onnx"
+    cache = tmp_path / "cache"
+
+    def fail(source, stage, cache):
+        cache.mkdir()
+        (cache / "compiler-work").write_bytes(b"expensive partial build")
+        raise hardware.AccelerationError("runtime library missing")
+
+    monkeypatch.setattr(prepare, "compile_network", fail)
+    with pytest.raises(hardware.AccelerationError, match="library missing"):
+        prepare._cached_network(source, cache)
+    work = cache / source.stem
+    assert (work / "compiler/compiler-work").is_file()
+    assert not (work / "context/sha256.json").exists()
