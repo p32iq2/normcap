@@ -143,3 +143,13 @@ def test_failed_compilation_keeps_work_without_validating_context(
     work = cache / source.stem
     assert (work / "compiler/compiler-work").is_file()
     assert not (work / "context/sha256.json").exists()
+
+
+def test_missing_build_dependency_does_not_start_inference(prepare, monkeypatch):
+    def missing(name):
+        raise ModuleNotFoundError(name)
+
+    monkeypatch.setattr(prepare.importlib, "import_module", missing)
+    monkeypatch.setattr(prepare, "smoke", lambda **kwargs: pytest.fail("Started OCR"))
+    with pytest.raises(hardware.AccelerationError, match="build environment"):
+        prepare.build()

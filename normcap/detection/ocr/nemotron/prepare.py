@@ -1,7 +1,7 @@
 """Validate CPU OCR, compile AMD contexts, or test the deployed NPU pair."""
 
 import argparse
-import hashlib
+import importlib
 import json
 import multiprocessing
 import os
@@ -124,13 +124,9 @@ def _cached_network(source: Path, cache: Path) -> Path:
         os.dup2(log.fileno(), 1)
         os.dup2(log.fileno(), 2)
         compile_network(source, stage, work / "compiler")
-    paths = [output, report]
-    checksums = {}
-    for path in paths:
-        with path.open("rb") as stream:
-            checksums[str(path.relative_to(stage))] = hashlib.file_digest(
-                stream, "sha256"
-            ).hexdigest()
+    checksums = {
+        str(path.relative_to(stage)): models.sha256(path) for path in (output, report)
+    }
     stamp.write_text(json.dumps(checksums))
     return stage
 
@@ -160,6 +156,13 @@ def compile_pair(source: Path, stage: Path, cache: Path, jobs: int) -> None:
 
 
 def build(*, jobs: int = 1) -> None:
+    try:
+        importlib.import_module("onnx")
+    except ImportError as exc:
+        raise AccelerationError(
+            "Compilation requires the ONNX parser. Use the build environment "
+            "with onnx installed. The runtime environment can still run OCR."
+        ) from exc
     smoke(npu=False)
     cache = hardware.cache_root(hardware.probe(), hardware.runtime_id())
     root = deployment.location(cache)

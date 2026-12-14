@@ -1,6 +1,5 @@
 """Resolve verified EP context models independently of the compiler cache."""
 
-import hashlib
 import json
 import uuid
 from pathlib import Path
@@ -22,15 +21,10 @@ def location(cache: Path) -> Path:
     return models.directory().parent / "compiled" / cache.name
 
 
-def _digest(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
 def publish(stage: Path, cache: Path) -> None:
     """Publish a complete, tested pair atomically, keeping the prior pair on error."""
     root = location(cache)
-    checksums = {name: _digest(stage / name) for name in ARTIFACTS}
+    checksums = {name: models.sha256(stage / name) for name in ARTIFACTS}
     if checksums["charset.txt"] != models.FILES["charset.txt"]:
         raise AccelerationError("Deployment vocabulary differs from NVIDIA's charset.")
     manifest = {"target": cache.name, "sha256": checksums}

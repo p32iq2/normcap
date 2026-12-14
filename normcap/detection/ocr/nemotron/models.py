@@ -44,11 +44,13 @@ def source(name: str) -> str:
     return BASE + name.split("_", maxsplit=1)[0] + "/" + name
 
 
-def matches(path: Path, expected: str) -> bool:
-    if not path.is_file():
-        return False
+def sha256(path: Path) -> str:
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest() == expected
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def matches(path: Path, expected: str) -> bool:
+    return path.is_file() and sha256(path) == expected
 
 
 def verify(*, install: bool = False) -> Path:
