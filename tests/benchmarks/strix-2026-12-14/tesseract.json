@@ -1,0 +1,96 @@
+{
+  "engine": "tesseract",
+  "init_s": 0.011,
+  "first_including_init_s": 0.124,
+  "warm_median_s": 0.0745,
+  "cer": 0.012529365700861394,
+  "peak_kib": 82988,
+  "child_peak_kib": 82988,
+  "cpu_s": 6.2678709999999995,
+  "samples": {
+    "terminal": {
+      "s": 0.1,
+      "errors": 1,
+      "chars": 65,
+      "read": "$ git status\nOn branch main\n\nnothing to commit, working tree clean"
+    },
+    "code": {
+      "s": 0.091,
+      "errors": 5,
+      "chars": 40,
+      "read": "def greet(name) :\n\nreturn name.upper()"
+    },
+    "website": {
+      "s": 0.071,
+      "errors": 1,
+      "chars": 59,
+      "read": "Search results\nPrivacy and security\n\nRead the documentation."
+    },
+    "document": {
+      "s": 0.076,
+      "errors": 0,
+      "chars": 44,
+      "read": "The quick brown fox jumps over the lazy dog."
+    },
+    "small": {
+      "s": 0.062,
+      "errors": 1,
+      "chars": 18,
+      "read": "Small print 12345"
+    },
+    "scale-200": {
+      "s": 0.063,
+      "errors": 0,
+      "chars": 18,
+      "read": "Small print: 12345"
+    },
+    "wide": {
+      "s": 0.175,
+      "errors": 0,
+      "chars": 255,
+      "read": "This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop."
+    },
+    "identifier": {
+      "s": 0.073,
+      "errors": 0,
+      "chars": 36,
+      "read": "abcdefghijklmnopqrstuvwxyz0123456789"
+    },
+    "accents": {
+      "s": 0.064,
+      "errors": 1,
+      "chars": 13,
+      "read": "Café déja vu!"
+    },
+    "00_parse_urls": {
+      "s": 0.134,
+      "errors": 5,
+      "chars": 126,
+      "read": "https://github.com/dynobo/normcap\n\nwikipedia.de\n\nwww. python.com\n\nhttps://en.wikipedia.org/wiki/Tesseract\n\npypi.org/project/lmdiag/"
+    },
+    "01_parse_colored_url": {
+      "s": 0.066,
+      "errors": 0,
+      "chars": 20,
+      "read": "https://regex101.com"
+    },
+    "02_detect_window_title": {
+      "s": 0.065,
+      "errors": 0,
+      "chars": 20,
+      "read": "*Untitled Document 1"
+    },
+    "06_detect_special_characters": {
+      "s": 0.167,
+      "errors": 0,
+      "chars": 110,
+      "read": "‘One small step for Man’\n“Live long and prosper!”\n«Open the shuttlebay doors»\n\"May the Schwartz™ be with you!\""
+    },
+    "07_parse_paragraphs_of_text": {
+      "s": 0.293,
+      "errors": 2,
+      "chars": 453,
+      "read": "You rent a hotel room. You put a book in the top drawer of the bedside table and go to sleep. You\ncheck out the next morning, but “forget” to give back your key. You steal the key!\n\nA week later, you return to the hotel, do not check in, sneak into your old room with your stolen key,\nand look in the drawer. Your book is still there. Astonishing!\n\nHow can that be? Aren't the contents of a hotel room drawer inaccessible if you haven't rented\nthe room?"
+    }
+  }
+}

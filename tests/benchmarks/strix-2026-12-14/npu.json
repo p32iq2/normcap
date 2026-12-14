@@ -1,0 +1,112 @@
+{
+  "engine": "npu",
+  "init_s": 0.966,
+  "first_including_init_s": 1.564,
+  "warm_median_s": 0.572,
+  "cer": 0.030540328895849646,
+  "peak_kib": 1856796,
+  "child_peak_kib": 104580,
+  "cpu_s": 10.403026,
+  "samples": {
+    "terminal": {
+      "s": 0.562,
+      "errors": 0,
+      "chars": 65,
+      "read": "$ git status\nOn branch main\nnothing to commit, working tree clean",
+      "edits_vs_cpu": 0
+    },
+    "code": {
+      "s": 0.545,
+      "errors": 0,
+      "chars": 40,
+      "read": "def greet(name):\n    return name.upper()",
+      "edits_vs_cpu": 1
+    },
+    "website": {
+      "s": 0.565,
+      "errors": 0,
+      "chars": 59,
+      "read": "Search results\nPrivacy and security\nRead the documentation.",
+      "edits_vs_cpu": 0
+    },
+    "document": {
+      "s": 0.584,
+      "errors": 0,
+      "chars": 44,
+      "read": "The quick brown fox jumps over the lazy dog.",
+      "edits_vs_cpu": 0
+    },
+    "small": {
+      "s": 0.565,
+      "errors": 1,
+      "chars": 18,
+      "read": "Small print 12345",
+      "edits_vs_cpu": 0
+    },
+    "scale-200": {
+      "s": 0.568,
+      "errors": 0,
+      "chars": 18,
+      "read": "Small print: 12345",
+      "edits_vs_cpu": 0
+    },
+    "wide": {
+      "s": 3.107,
+      "errors": 0,
+      "chars": 255,
+      "read": "This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop. This is a long line of text with many words across the desktop.",
+      "edits_vs_cpu": 0
+    },
+    "identifier": {
+      "s": 1.163,
+      "errors": 7,
+      "chars": 36,
+      "read": "abcdefghijklmnopqrstuv 0x23016789",
+      "edits_vs_cpu": 7
+    },
+    "accents": {
+      "s": 0.561,
+      "errors": 0,
+      "chars": 13,
+      "read": "Café déjà vu!",
+      "edits_vs_cpu": 0
+    },
+    "00_parse_urls": {
+      "s": 1.147,
+      "errors": 18,
+      "chars": 126,
+      "read": "https:://ithum/dnorbo/\nwikipedia.de\nwww.python.com\nhhtpps:://en.wikipedia.org/wiki/Tesseract\npypi.org/project/lmdiag/",
+      "edits_vs_cpu": 23
+    },
+    "01_parse_colored_url": {
+      "s": 0.576,
+      "errors": 2,
+      "chars": 20,
+      "read": "https://regex100.cm",
+      "edits_vs_cpu": 2
+    },
+    "02_detect_window_title": {
+      "s": 0.565,
+      "errors": 0,
+      "chars": 20,
+      "read": "*Untitled Document 1",
+      "edits_vs_cpu": 0
+    },
+    "06_detect_special_characters": {
+      "s": 0.645,
+      "errors": 9,
+      "chars": 110,
+      "read": "'One small step for Man'\n\"Live long and prosper!\"\n<<Open the shuttlebay doors,\n\"May the Schwartz be with you!\"\"",
+      "edits_vs_cpu": 1
+    },
+    "07_parse_paragraphs_of_text": {
+      "s": 1.766,
+      "errors": 2,
+      "chars": 453,
+      "read": "You rent a hotel room. You put a book in the top drawer of the bedside table and go to sleep. You\ncheck out the next morning, but \"forget\" to give back your key. You steal the key!\nA week later, you return to the hotel, do not check in, sneak into your old room with your stolen key,\nand look in the drawer. Your book is still there. Astonishing!\nHow can that be? Aren't the contents of a hotel room drawer inaccessible if you haven't rented\nthe room?",
+      "edits_vs_cpu": 0
+    }
+  },
+  "detector": "251 NPU nodes, 1 CPU nodes, 1 Vitis AI kernel events",
+  "recognizer": "132 NPU nodes, 0 CPU nodes, 1 Vitis AI kernel events"
+}

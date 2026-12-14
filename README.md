@@ -4,9 +4,10 @@
 
 **Linux fork with optional Nemotron OCR v2.** See the
 [native installation, benchmarks and XDNA 2 validation guide](NEMOTRON.md).
-Tesseract remains the default. The Nemotron CPU path has been tested with
-real weights. The Linux NPU path still needs a hardware run. Release links
-and badges below belong to upstream NormCap.
+Tesseract remains the default. Both Nemotron networks have run on a Ryzen AI
+XDNA 2 NPU with compilation reports and execution profiles. The experimental
+BF16 path was faster and less accurate than CPU on the development samples.
+Release links and badges below belong to upstream NormCap.
 
 **_OCR powered screen-capture tool to capture information instead of images. For Linux,
 macOS and Windows._**

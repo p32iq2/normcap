@@ -1,0 +1,51 @@
+{
+  "hardware": "AMD Ryzen AI 9 HX PRO 370, XDNA 2 Strix",
+  "os": "Debian 13",
+  "xrt": "2.21.0",
+  "amdxdna": "2.21.0_20251206",
+  "firmware": "255.0.5.35",
+  "ryzen_ai": "1.9.0",
+  "onnxruntime": "1.30.0",
+  "python": "3.12.16",
+  "detector": {
+    "npu_nodes": 251,
+    "cpu_nodes": 1
+  },
+  "recognizer": {
+    "npu_nodes": 132,
+    "cpu_nodes": 0
+  },
+  "npu_kernel_events_verified_for_both": true,
+  "compiled_contexts_reopened_in_two_processes": true,
+  "runtime_verified_without_build_environment_compiler_cache_or_cpu_models": true,
+  "parent_memlock_bytes": [
+    8388608,
+    8388608
+  ],
+  "npu_process_memlock_bytes": [
+    536870912,
+    536870912
+  ],
+  "worker_exit_and_forced_termination_verified": true,
+  "limitations": [
+    "Development samples used during implementation, not held out",
+    "OCR timings exclude interpreter, UI, authorization and clipboard",
+    "Debian host outside AMD documented Ubuntu configuration",
+    "Reduced runtime uses native deployment libraries instead of installing the declared voe Python dependency"
+  ],
+  "focused_tests_passed": 39,
+  "strict_npu_missing_deployment_error_verified": true,
+  "cpu_fallback_after_missing_deployment_verified": true,
+  "cpu_fallback_memlock_bytes": [
+    8388608,
+    8388608
+  ],
+  "on_demand_capture_seconds": [
+    6.21,
+    5.254
+  ],
+  "retained_worker_capture_seconds": [
+    5.145,
+    0.537
+  ]
+}

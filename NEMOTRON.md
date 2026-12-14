@@ -4,31 +4,34 @@ This branch builds on [NormCap main at acaccb7](https://github.com/dynobo/normca
 The Git remote `upstream` tracks dynobo's repository. Use `git fetch upstream`
 and review `git log HEAD..upstream/main` before merging upstream changes.
 
-**Validation status** — Nemotron FP32 CPU and Tesseract ran on real inputs.
-The BF16 path is experimental. On the Debian 13 development host, the AMD Ryzen AI 9
-HX PRO 370 exposed an NPU Strix with firmware 255.0.5.35. The sandbox hid
-the device. With host access, XRT 2.21 and a temporary XRT 2.26.89 userspace
-probe both reached the device but failed to lock a 64 MiB mapping. The
-session's soft and hard locked-memory limits were both 8 MiB. The host's
-stock ONNX Runtime also lacks AMD's execution provider. A user-run probe
-with a temporary 128 MiB limit successfully listed the Strix NPU on XRT
-2.21.0. The ordinary desktop session still had 8 MiB.
+**Validation status** — Both Nemotron networks ran on a physical XDNA 2
+NPU using AMD Ryzen AI 1.9.0 and ONNX Runtime 1.30.0. The host used Debian 13,
+Ryzen AI 9 HX PRO 370, XRT/amdxdna 2.21.0 and firmware 255.0.5.35. Debian is
+outside AMD's documented Ubuntu configuration, so this Linux integration
+remains experimental.
 
-The user then ran `xrt-smi validate` on the same NPU in Default power mode.
-All three driver tests passed. XRT reported 51.0 TOPS for GEMM, 54.0 µs
-average latency and 82,980 operations/s average throughput. These are
-independent diagnostic workloads. They do not predict OCR speed or accuracy.
-No change to the power mode was needed.
+The detector report assigned 251 nodes to VAIML and one to CPU. The recognizer
+report assigned all 132 nodes to VAIML. Both produced completed Vitis AI
+kernel events. Full OCR matched the generated “NormCap 2026” sample. The
+smaller runtime reopened the deployed models twice, and also ran with the
+build environment, compiler cache and original CPU model directory temporarily
+unavailable. Compiled files remained unchanged.
 
-The installed Python 3.12 wheel correctly surfaced this XRT failure in strict
-mode. Enabling fallback recognized the generated sample on CPU and released
-the worker. The recognizer subsequently compiled and ran on the NPU with
-AMD Ryzen AI 1.9.0 / ONNX Runtime 1.30.0. Its report assigned 132 nodes to
-VAIML and zero to CPU, and ORT recorded a completed Vitis AI kernel event.
-Using real CPU detector features, both CPU and BF16 NPU recognized
-“NormCap” and “2026” exactly. Context loading took 157 ms in that check.
-The parent process still had an 8 MiB limit after the NPU test exited.
-Full detector execution, end-to-end NPU OCR and speedup remain unverified.
+The detector needed a 272 MiB spill buffer. The dedicated NPU process now
+requests a temporary 512 MiB locked-memory allowance. Parent and desktop
+limits stayed at 8 MiB before and after real captures. Two on-demand workers
+exited after returning text. A background worker served two captures, then
+was terminated to verify cleanup. Its second capture took 537 ms.
+
+The user also ran AMD's GEMM, latency and throughput diagnostics successfully
+in Default power mode. Those hardware diagnostics are separate from the OCR
+measurements below. BF16 NPU recognition made more errors than FP32 CPU on
+the development samples, particularly in URLs and an unbroken identifier.
+Tesseract remains the application's default engine.
+
+The missing-deployment test reported an actionable error in strict mode.
+With fallback enabled it recognized the sample on CPU in a new worker.
+That CPU worker kept an 8 MiB limit, and both failed NPU workers exited.
 
 ## Install from this checkout
 
@@ -175,11 +178,12 @@ protection system-wide.
 
 #### Test a smaller runtime before retiring the build tools
 
-The following is an **unverified Linux deployment recipe** for AMD's native
-deployment libraries and matching Python binding. AMD's
+The following uses AMD's native deployment libraries and matching Python
+binding. It was verified on the development host described above. AMD's
 [application guide](https://ryzenai.docs.amd.com/en/latest/app_development.html)
-recommends embedded contexts. The exact minimum Linux library set still
-needs a hardware test. Keep the build environment available until this passes.
+recommends embedded contexts. The minimum set of individual native libraries has not been established.
+Keep the native runtime installation, including its license files. Keep the
+build environment until verification passes in a separate runtime process.
 Use a fresh shell outside any activated virtual environment.
 
 ```sh
@@ -262,8 +266,8 @@ If its hard limit is lower, the desktop may ask you to authorize
 `/usr/bin/prlimit` via polkit. Only the resource limit utility runs with
 administrator privileges. The worker, compiler and GUI run as your normal
 account. Denying the request causes an NPU error and respects the configured
-CPU fallback. The AMD runtime launcher enables this option so desktop and login launches
-use the same behavior. Set `NORMCAP_XRT_MEMLOCK=0` to disable the request.
+CPU fallback. The AMD runtime launcher enables this option so desktop and
+login launches use the same behavior. Set `NORMCAP_XRT_MEMLOCK=0` to disable the request.
 Other NormCap installations never ask for elevation without the option.
 
 The worker's limit expires automatically with the process. The GUI,
@@ -336,7 +340,10 @@ separate multilingual checkpoint is outside this static AMD export.
 
 ## Prove execution and measure reuse
 
-Compilation is explicit and may take several minutes. Normal NPU captures
+Compilation is explicit. The detector took about 33 minutes at optimization
+level 3 on the development host. The recognizer compiled concurrently. A
+retry after the memory allowance fix reused the saved compiler work and
+completed in 5.83 seconds. Normal NPU captures
 load the saved contexts directly. See [AMD's cache and report options](https://ryzenai.docs.amd.com/en/latest/modelrun.html).
 The persistent deployment lives under
 `${XDG_DATA_HOME:-$HOME/.local/share}/normcap/nemotron/compiled/<target>/current`.
@@ -378,29 +385,34 @@ prove cache reuse. No automatic CPU fallback is used by the NPU benchmark.
 
 ### Development measurements
 
-A single run used 14 local examples with 1,277 reference characters,
-including nine rendered selections and five upstream screenshots. CPU used
-ONNX Runtime 1.23.2 and six intra-op threads. Tesseract 5.5.0 used upstream
-preprocessing and raw English recognition. Character error rate counts
-Levenshtein edits including spaces, punctuation and line breaks.
+The matched run used 14 local examples with 1,277 reference characters,
+including nine rendered selections and five upstream screenshots. Nemotron
+used AMD ONNX Runtime 1.30.0, Python 3.12.16 and six CPU intra-op threads.
+Tesseract 5.5.0 used upstream preprocessing and raw English recognition.
+Character error rate counts Levenshtein edits including spaces, punctuation
+and line breaks. The [per-sample reports](tests/benchmarks/strix-2026-12-14)
+include recognized text and NPU differences against CPU.
 
 | Engine | Edits | CER | Init | First including init | Warm median | Peak host RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Nemotron CPU | 24 | 1.88% | 305 ms | 2.398 s | 2.006 s | 2,213 MiB |
-| Tesseract | 16 | 1.25% | 11 ms | 106 ms | 82 ms | 78 MiB |
+| Nemotron BF16 NPU | 39 | 3.05% | 966 ms | 1.564 s | 572 ms | 1,813 MiB |
+| Nemotron FP32 CPU | 24 | 1.88% | 247 ms | 2.285 s | 1.947 s | 2,185 MiB |
+| Tesseract | 16 | 1.25% | 11 ms | 124 ms | 74.5 ms | 81 MiB |
 
-A follow-up run with the AMD 1.30.0 CPU provider on Python 3.12 reproduced
-every recognized string across all 14 cases. Initialization took 247 ms,
-the first capture including initialization took 2.285 s, and the median
-warm capture took 1.947 s. The repeat Tesseract warm median was 74.5 ms.
+The NPU warm median was 3.4 times faster than Nemotron CPU. It made more
+recognition errors, so acceleration alone is insufficient for selecting an
+engine. Both Nemotron modes recovered the full 255-character wide line.
+The CPU recovered the unbroken 36-character identifier, while BF16 introduced
+seven edits there. The NPU recovered the code example exactly. Verify code,
+identifiers and URLs before using recognized text.
 
 Timing covers OCR from an in-memory QImage, excluding interpreter startup,
-selection UI, notifications and clipboard transfer. Tesseract launches its
-binary per capture. Its largest child RSS was about 78 MiB, measured separately.
-The Nemotron CPU run recovered all 36 characters of the unbroken identifier and
-the full 255-character wide line. It made errors in URLs, code punctuation
-and small type. These samples informed development and are not a held-out
-accuracy estimate.
+selection UI, authorization, notifications and clipboard transfer. Tesseract
+launches its binary per capture. OS page caches were not forcibly cleared.
+The actual on-demand worker tests took 5.25–6.21 seconds, including startup,
+per-process authorization and release. A retained worker's second capture
+completed in 537 ms. These samples informed development and are not a
+held-out accuracy estimate.
 
 Run the optional real-model tests after installation with
 `NORMCAP_TEST_MODELS=1 python -m pytest -o addopts= tests/tests_detection/test_neural* tests/tests_gui/test_neural.py tests/integration/test_neural.py`.
