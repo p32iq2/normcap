@@ -258,7 +258,9 @@ If its hard limit is lower, the desktop may ask you to authorize
 `/usr/bin/prlimit` via polkit. Only the resource limit utility runs with
 administrator privileges. The worker, compiler and GUI run as your normal
 account. Denying the request causes an NPU error and respects the configured
-CPU fallback. Without the option NormCap never asks for elevation.
+CPU fallback. The AMD runtime launcher enables this option so desktop and login launches
+use the same behavior. Set `NORMCAP_XRT_MEMLOCK=0` to disable the request.
+Other NormCap installations never ask for elevation without the option.
 
 The worker's limit expires automatically with the process. The GUI,
 clipboard helper, parent shell and desktop settings are unaffected. A retained

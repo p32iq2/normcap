@@ -17,6 +17,8 @@ if [[ -f /opt/xilinx/xrt/setup.sh ]]; then
 fi
 export RYZEN_AI_INSTALLATION_PATH="$(readlink -f "$runtime")"
 export RYZEN_AI_PATH="$RYZEN_AI_INSTALLATION_PATH"
+# Enable the user-approved, process-scoped allowance for this AMD launcher.
+export NORMCAP_XRT_MEMLOCK="${NORMCAP_XRT_MEMLOCK:-1}"
 capi="$bin/../lib/python3.12/site-packages/onnxruntime/capi"
 python_lib=$("$bin/python" -c 'import sys; print(sys.base_prefix + "/lib")')
 export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$capi:$runtime/deployment/lib:$runtime/onnxruntime/lib:$python_lib"
