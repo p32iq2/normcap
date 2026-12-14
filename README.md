@@ -1,247 +1,77 @@
-<!-- markdownlint-disable MD013 MD026 MD033 -->
+# NormCap NPU
 
-# NormCap
+A Linux fork of [NormCap](https://github.com/dynobo/normcap) with local
+Nemotron OCR v2 and AMD Ryzen AI XDNA 2 NPU support.
 
-**Linux fork with optional Nemotron OCR v2.** See the
-[native installation, benchmarks and XDNA 2 validation guide](NEMOTRON.md).
-Tesseract remains the default. Both Nemotron networks have run on a Ryzen AI
-XDNA 2 NPU with compilation reports and execution profiles. The experimental
-BF16 path was faster and less accurate than CPU on the development samples.
-Release links and badges below belong to upstream NormCap.
+Select a rectangle on your screen, recognize the text and copy it to the
+clipboard. This fork keeps NormCap's interface and adds interchangeable OCR
+engines, CPU fallback and configurable background operation.
 
-**_OCR powered screen-capture tool to capture information instead of images. For Linux,
-macOS and Windows._**
+## Features
 
-[![Test](https://img.shields.io/github/actions/workflow/status/dynobo/normcap/cicd.yaml?label=CI/CD&branch=main)](https://github.com/dynobo/normcap/actions/workflows/cicd.yaml)
-[![Coverage Status](https://img.shields.io/coverallsCoverage/github/dynobo/normcap?label=Coverage&branch=main)](https://coveralls.io/github/dynobo/normcap)
-[![CodeQL](https://img.shields.io/github/actions/workflow/status/dynobo/normcap/cicd.yaml?label=CodeQL&branch=main)](https://github.com/dynobo/normcap/security/code-scanning/tools/CodeQL/status/)
-
-[![GitHub](https://img.shields.io/github/downloads/dynobo/normcap/total?label=Github%20downloads&color=blue)](https://hanadigital.github.io/grev/?user=dynobo&repo=normcap)
-[![PyPi](https://img.shields.io/pypi/dm/normcap?label=PyPi%20downloads&color=blue)](https://pypi.org/project/normcap)
-[![Flathub](https://img.shields.io/flathub/downloads/com.github.dynobo.normcap?label=Flathub%20downloads&color=blue)](https://flathub.org/apps/details/com.github.dynobo.normcap)
-[![AUR](https://img.shields.io/aur/votes/normcap?label=AUR%20votes&color=blue)](https://aur.archlinux.org/packages/normcap)
-
-
-**Links:** [Source Code](https://github.com/dynobo/normcap) |
-[Documentation](https://dynobo.github.io/normcap/) |
-[FAQs](https://dynobo.github.io/normcap/#faqs) |
-[Releases](https://github.com/dynobo/normcap/releases) |
-[Changelog](https://github.com/dynobo/normcap/blob/main/CHANGELOG)
-
-[![Screencast](https://user-images.githubusercontent.com/11071876/189767585-8bc45c18-8392-411d-84dc-cef1cb5dbc47.gif)](https://raw.githubusercontent.com/dynobo/normcap/main/assets/normcap.gif)
+- Nemotron OCR v2 with BF16 inference on compatible AMD XDNA 2 NPUs.
+- Nemotron CPU inference and the existing Tesseract backend.
+- Local processing, with no cloud OCR or continuous screen capture.
+- Optional system tray mode and control over how long models stay loaded.
+- Persistent compiled-model caching across launches.
 
 ## Installation
 
-Choose **_one_** of the options for a prebuilt release. If you encounter an issue please
-take a look at the [FAQs](https://dynobo.github.io/normcap/#faqs) or
-[report](https://github.com/dynobo/normcap/issues) it.
-
-#### Windows
-
-- [NormCap-0.6.0-x86_64-Windows.msi](https://github.com/dynobo/normcap/releases/download/v0.6.0/NormCap-0.6.0-x86_64-Windows.msi)
-  (Installer)
-- [NormCap-0.6.0-x86_64-Windows.zip](https://github.com/dynobo/normcap/releases/download/v0.6.0/NormCap-0.6.0-x86_64-Windows.zip)
-  (Portable)
-
-#### Linux
-
-It's recommended to install NormCap from [Flathub](https://flathub.org):
-
-```sh
-flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak install flathub com.github.dynobo.normcap
-```
-
-<a href="https://flathub.org/apps/details/com.github.dynobo.normcap"><img src="https://flathub.org/assets/badges/flathub-badge-en.png" width="160"/></a>
-
-Alternative options:
-
-- [NormCap-0.6.0-x86_64.AppImage](https://github.com/dynobo/normcap/releases/download/v0.6.0/NormCap-0.6.0-x86_64.AppImage) - ⚠️ ***deprecated***
-  (Requires [fuse](https://dynobo.github.io/normcap/faqs/#linux-appimage-error-appimages-require-fuse-to-run))
-- [`normcap` @ AUR](https://aur.archlinux.org/packages/normcap) (Arch/Manjaro)
-
-#### macOS
-
-**Note:** You must allow the unsigned application on first start: "System Preferences" →
-"Security & Privacy" → "General" → "Open anyway". You also need to allow NormCap to take
-screenshots. ([#135](https://github.com/dynobo/normcap/issues/135))
-
-- [NormCap-0.6.0-x86_64-macOS.dmg](https://github.com/dynobo/normcap/releases/download/v0.6.0/NormCap-0.6.0-x86_64-macOS.dmg)
-  (Installer for x86/64)
-- [NormCap-0.6.0-arm64-macOS.dmg](https://github.com/dynobo/normcap/releases/download/v0.6.0/NormCap-0.6.0-arm64-macOS.dmg)
-  (Installer for M1)
-
-## Use Python package
-
-As an _alternative_ to the prebuilt packages above, you can install the
-[NormCap Python package](https://pypi.org/project/normcap/) for **Python >=3.10**, but it
-requires more setup:
-
-#### On Linux
-
-```sh
-# Install dependencies (Ubuntu/Debian)
-sudo apt install build-essential tesseract-ocr tesseract-ocr-eng libtesseract-dev libleptonica-dev wl-clipboard
-
-## Install dependencies (Arch)
-sudo pacman -S tesseract tesseract-data-eng wl-clipboard
-
-## Install dependencies (Fedora)
-sudo dnf install tesseract wl-clipboard
-
-## Install dependencies (openSUSE)
-sudo zypper install python3-devel tesseract-ocr tesseract-ocr-devel wl-clipboard
-
-# Install normcap
-pip install normcap
-
-#TODO: [HIGH] Describe service and desktop file setup
-
-# Run
-./normcap
-```
-
-#### On macOS
-
-```sh
-# Install dependencies
-brew install tesseract tesseract-lang
-
-# Install normcap
-pip install normcap
-
-# Run
-./normcap
-```
-
-#### On Windows
-
-1\. Install `Tesseract 5` by using the
-[installer provided by UB Mannheim](https://github.com/UB-Mannheim/tesseract/wiki).
-
-2\. Identify the path to the Tesseract base folder. It should contain a `/tessdata` subfolder
-and the `tesseract.exe` binary. Depending on whether you installed Tesseract system-wide or
-in userspace, the base folder should be:
-
-```
-C:\Program Files\Tesseract-OCR
-```
-
-or
-
-```
-C:\Users\<USERNAME>\AppData\Local\Programs\Tesseract-OCR
-```
-
-3\. Adjust environment variables:
-
-- Create an environment variable `TESSDATA_PREFIX` and set it to _your_ Tesseract base
-  folder, e.g.: "System Properties" → Tab "Advanced" → "Environment Variables …" →
-  "New …" → Variable: `TESSDATA_PREFIX`, Value: `"C:\Program Files\Tesseract-OCR"`
-
-- Append Tesseract's base folder to the environment variable `PATH`, e.g.: "System
-  Properties" → Tab "Advanced" → "Environment Variables …" → Section "User variables"
-  → Select `PATH` → "Edit …" → Add a new entry `"C:\Program Files\Tesseract-OCR"`
-
-- To test your setup, open a new `cmd`-terminal and run:
-
-    ```cmd
-    tesseract --list-langs
-    ```
-
-4\. Install and run NormCap:
-
-```bash
-# Install normcap
-pip install normcap
-
-# Run
-normcap
-```
-
-## Development
-
-Prerequisites for setting up a development environment:
-[**uv**](https://docs.astral.sh/uv/getting-started/installation/), and
-[**Tesseract >=5.0**](https://tesseract-ocr.github.io/tessdoc/#5xx) (including **language
-data**).
-
-```sh
-# Clone repository
-git clone https://github.com/dynobo/normcap.git
-
-# Change into project directory
-cd normcap
-
-# Create virtual env and install dependencies
-uv sync
-
-# Register pre-commit hook
-uv run prek install
-
-# Run NormCap in virtual env
-uv run python -m normcap
-```
-
-## Contribute to UI translations
-
-Please use [Weblate](https://hosted.weblate.org/projects/normcap/ui/) to complement or
-correct text for existing languages as well as for adding new languages.
-
-(If you prefer not to use Weblate, you can also [do it manually](./normcap/resources/locales/README.md), but be aware that this is more cumbersome.)
-
-## Credits
-
-This project uses the following non-standard libraries:
-
-- [pyside6](https://pypi.org/project/PySide6/) - _bindings for Qt UI Framework_
-
-And it depends on external software:
-
-- [tesseract](https://github.com/tesseract-ocr/tesseract) - _OCR engine_
-- [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) - _QR & barcode detection_
-- [wl-clipboard](https://github.com/bugaevc/wl-clipboard) - _Wayland clipboard
-  utilities_
-- [xclip](https://github.com/astrand/xclip) - _CLI to the X11 clipboard_
-
-Packaging is done with:
-
-- [briefcase](https://pypi.org/project/briefcase/) - _converting Python projects into
-  standalone apps_
-
-Thanks to the maintainers of those nice tools!
-
-## Similar open source tools
-
-If NormCap doesn't fit your needs, try these alternatives (no particular order):
-
-- [TextSnatcher](https://github.com/RajSolai/TextSnatcher) (Linux)
-- [GreenShot](https://getgreenshot.org/) (Windows, macOS)
-- [TextShot](https://github.com/ianzhao05/textshot) (Windows)
-- [gImageReader](https://github.com/manisandro/gImageReader) (Linux, Windows)
-- [Capture2Text](https://sourceforge.net/projects/capture2text) (Windows)
-- [Frog](https://github.com/TenderOwl/Frog) (Linux)
-- [Textinator](https://github.com/RhetTbull/textinator) (macOS)
-- [Text-Grab](https://github.com/TheJoeFin/Text-Grab) (Windows)
-- [dpScreenOCR](https://danpla.github.io/dpscreenocr/) (Linux, Windows)
-- [PowerToys Text Extractor](https://learn.microsoft.com/en-us/windows/powertoys/text-extractor)
-  (Windows)
-
-## Why "NormCap"?
-
-See [XKCD](https://xkcd.com):
-
-[![Comic](https://imgs.xkcd.com/comics/norm_normal_file_format.png)](https://xkcd.com/2116/)
-
-
-## Certification
-
-![WOMM](https://raw.githubusercontent.com/dynobo/lmdiag/master/badge.png)
-
-## Contributors
-
-<a href="https://github.com/dynobo/normcap/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=dynobo/normcap" />
-</a>
-
-<small>Made with [contrib.rocks](https://contrib.rocks)</small>
+Follow the [Linux installation and setup guide](NEMOTRON.md) for dependencies,
+model downloads, AMD runtime setup and model compilation.
+
+NPU support requires compatible hardware, firmware, drivers and the AMD
+runtime. Models must be prepared before the first NPU capture. The upstream
+PyPI and Flatpak packages do not include this fork's changes.
+
+## Basic use
+
+1. Launch your installed copy of this fork.
+2. Open the gear menu before selecting a region.
+3. Under **OCR and background**, choose **Engine → Nemotron OCR v2 (English)**
+   and **Nemotron execution → NPU** or **Automatic**.
+4. Close the menu and drag a rectangle around the text.
+5. Paste the copied result into another application.
+
+Choose **CPU** to run Nemotron without NPU acceleration, or select
+**Tesseract** to use its installed language packs. **Allow CPU fallback**
+controls whether an NPU failure retries on CPU.
+
+By default, NormCap exits after a capture and releases its OCR worker.
+
+## Background mode
+
+1. Open the gear menu and enable **Keep in system tray**.
+2. Reopen the menu and select **OCR and background → Model retention**.
+3. Choose **Keep loaded** for quicker repeated captures, or choose to release
+   models after a capture or an inactivity timeout.
+
+The background controls become available after tray mode is enabled. Click
+the tray icon for another capture. Choose **Exit** from its menu to release
+models and close NormCap. **Start at login** is optional and disabled by default.
+
+NPU startup may ask for permission to temporarily raise the worker's
+locked-memory allowance. The allowance ends when the worker exits. Keeping
+a worker loaded avoids another request until that worker is released.
+
+## Notes
+
+- NPU execution has been verified on a Ryzen AI 9 HX PRO 370. The Linux
+  integration remains experimental, especially outside AMD's supported setup.
+- This Nemotron export is the English model. Use Tesseract language packs
+  for other scripts.
+- Recognition errors remain, particularly with small punctuation, URLs and
+  long identifiers. Check the output before using it as code or a link.
+- Models stay on disk for reuse. Captures are processed locally without
+  screenshot history. Desktop notifications and clipboard managers can
+  retain recognized text independently.
+
+See the [validation results](docs/nemotron-validation.md) for hardware evidence,
+accuracy comparisons, performance measurements and known limitations.
+
+## Credits and license
+
+Based on **NormCap** by [dynobo and contributors](https://github.com/dynobo/normcap).
+Upstream history and attribution are preserved under [GPL-3.0-or-later](LICENSE).
+Nemotron models and AMD runtime components have separate terms described in
+[the setup guide](NEMOTRON.md#testing-and-licensing).
