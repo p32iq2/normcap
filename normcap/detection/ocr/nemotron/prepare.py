@@ -101,9 +101,14 @@ def _cached_network(source: Path, cache: Path) -> Path:
     stamp = stage / "sha256.json"
     try:
         checksums = json.loads(stamp.read_text())
-        if all(
-            models.matches(stage / name, sha) for name, sha in checksums.items()
-        ) and set(checksums) == {source.name, str(report.relative_to(stage))}:
+        expected = {source.name, str(report.relative_to(stage))}
+        if (
+            isinstance(checksums, dict)
+            and set(checksums) == expected
+            and all(
+                models.matches(stage / name, sha) for name, sha in checksums.items()
+            )
+        ):
             check_context(output)
             return stage
     except (OSError, ValueError, TypeError):

@@ -118,6 +118,9 @@ def test_network_cache_reuses_only_intact_completed_context(
     (stage / "sha256.json").unlink()
     prepare._cached_network(source, cache)
     assert len(calls) == 3
+    (stage / "sha256.json").write_text("[]")
+    prepare._cached_network(source, cache)
+    assert len(calls) == 4
 
 
 def test_failed_compilation_keeps_work_without_validating_context(
